@@ -20,6 +20,6 @@ The page scores only the packets from that visit. They are tshark lengths on por
 
 Logs, if something does not come up: `var/relay.log`, `var/client.log`, `var/sniff.log`, `var/dashboard.log`.
 
-The model on disk is a nine-trace smoke test and is marked unreliable. For the expo, train on the lab collection and leave that `model.joblib` in `models/artifacts/` before you start `demo.sh`. The page loads whatever file is there.
+The model on disk may be a small smoke test. If `results/latest.json` says `unreliable`, do not quote the accuracy on a slide. For the expo, train on a lab collection and leave that `model.joblib` in `models/artifacts/` before you start `demo.sh`.
 
-Mode 1 and Mode 2 still return "not implemented". That is the student's work, not a broken button.
+The mode buttons switch the live tunnel. Mode 1 pads to a fixed bucket. Mode 2 morphs toward a shared template. The page should keep working across the switch.

@@ -1,6 +1,6 @@
 # Read this first
 
-You have about 45 minutes for a first pass over the code, then about a day and a half (16 Dec afternoon through 17 Dec) to build the three research pieces before the expo on 18 Dec. The plumbing already runs. Your job is the defenses and the experiment that measures them.
+You have about 45 minutes for a first pass over the code. The defenses and the defense-aware eval are already implemented. The section at the bottom is how to study them before the finale on 18 Dec.
 
 The game-plan PDF is the original pitch. Its accuracy numbers and overhead ranges are hypotheses. Do not copy them into the dashboard, the README, or a slide as if this repo had produced them. When you have measurements, write those, and say how many traces they came from.
 
@@ -10,7 +10,7 @@ Run commands from the repo root. `README.md` has the install and the `make` targ
 
 A browser connects to `127.0.0.1:9050`. The client proxy opens one TLS connection to the relay on `127.0.0.1:9051` and multiplexes many browser sockets onto it as numbered streams. Each website request is one stream: a CONTROL `OPEN`, then DATA frames both ways, then `CLOSE`. DUMMY frames are padding or chaff. The receiver throws them away.
 
-Both processes run `Defense.transform` on frames they are about to send. Mode 0 returns the frame unchanged. Your mode 1 and mode 2 replace that function. The dashboard talks to port 9052, which forwards a MODE control frame so the relay switches too. A stub mode is refused. The live mode stays where it was.
+Both processes run `Defense.transform` on frames they are about to send. Mode 0 returns the frame unchanged. Mode 1 and mode 2 are implemented; the section at the bottom is how they work. The dashboard talks to port 9052, which forwards a MODE control frame so the relay switches on the same TLS session.
 
 The observer does not see frames. They see TCP packets on port 9051. `collector/capture.py` records one CSV per visit. `collector/live_capture.py` appends the same columns to `var/live_packets.csv` for the page. The dashboard scores only the packets from the visit you trigger, so two sites do not get mixed into one guess. `var/live_trace.csv` is still written: it is the proxy's frame sizes, for when you are debugging padding. It is a different series. Do not train on it.
 
@@ -20,9 +20,9 @@ Skim each module docstring, then the functions named below. The SOCKS and tshark
 
 1. `proxy/framing.py` (about 8 minutes). This is the contract. `encode` / `FrameDecoder.feed` put a 4-byte length in front of each frame so a TCP read can contain half a frame or several frames. `make_data` / `parse_data` are the padding hook: the first two body bytes are the real length, and bytes after that are ignored. `make_dummy` builds a frame the peer will drop. CONTROL text is `verb\narg\narg` via `control_body`.
 
-2. `proxy/defenses.py` (about 8 minutes). Read `Defense`, then `NoDefense`, then the two class docstrings in full. Those docstrings are the assignment. `require_implemented` is why the proxy will not load your class until you set `implemented = True`.
+2. `proxy/defenses.py` (about 8 minutes). Read `Defense`, then `NoDefense`, then `NaivePadding._pad` and `ChameleonMorphing._maybe_choose` / `_shape`. `proxy/candidates.py` is the HiLoD pool.
 
-3. `proxy/radix_trie.py` (about 4 minutes). Docstring and two methods. Nothing in the running proxy calls them yet.
+3. `proxy/radix_trie.py` (about 4 minutes). `insert` and `match`. Edges are runs of +1/-1. `match` returns every template id that starts with the prefix.
 
 4. `proxy/tunnel.py` (about 5 minutes). `send` holds a lock, applies `transform`, sleeps for `delay_seconds`, writes bytes. `recv_loop` logs every frame, skips DUMMY, and hands you the rest. A delay stalls every stream, because the lock is shared. That is intentional and easy to forget.
 
@@ -40,114 +40,79 @@ Skim each module docstring, then the functions named below. The SOCKS and tshark
 
 11. `models/train.py` and `models/infer_live.py` (about 6 minutes). `load_dataset` uses the parent directory as the label. The saved forest is fit on every row so the live page has a model. The accuracy in `results/latest.json` is cross-validated, and small runs set `unreliable` to true. `classify_window` scores a trace. `rows_between` is how a visit is cut out of the live CSV. Point both at tshark files, not the frame log.
 
-12. `eval/defense_aware.py` (about 4 minutes). Read the module docstring. That is the experiment. The function raises until you replace it.
+12. `eval/defense_aware.py` (about 4 minutes). `simulate_visit` replays a trace through the defense classes. `run_simulated` is the offline path. `run_live` reads real `mode0`/`mode1`/`mode2` captures. `source` in the JSON says which one you ran.
 
 13. `dashboard/app.py` and `dashboard/static/index.html` (about 6 minutes). The page tails `var/live_packets.csv`, scores the open visit, and proxies `/api/mode` to port 9052. `POST /api/visit` is the Visit button and `scripts/visit.sh`. The strip is Chart.js when the CDN loads, and plain divs when it does not.
 
 Tests in `tests/` are the executable version of the contracts: frames round-trip, a dummy is dropped, a local `http.server` page comes back through both the HTTP proxy and SOCKS, features match a hand-built trace, overhead matches the formulas, and a tiny synthetic training run separates two obvious classes.
 
-## YOUR PARTS
+## HOW THE RESEARCH PARTS WORK
 
-Do these in order. Each one has a hook that already exists. Do not start the later ones by rewriting the tunnel.
+The paper is Cui et al., "Chameleon: Robust Defense Against Tor Website Fingerprinting via Many-to-Many Traffic Morphing", arXiv:2608.20160. It is a Tor pluggable-transport paper. This tunnel is not Tor. The notes below say where the code follows the paper and where it does not. Do not quote the paper's accuracy or overhead numbers as if they were measured here.
 
-### 1. Naive padding (mode 1) — first half-day
+### Mode 1, fixed buckets
 
-File: `proxy/defenses.py`, class `NaivePadding`.
+`NaivePadding._pad` in `proxy/defenses.py`. A DATA body is the 2-byte real length plus the bytes. `bucket_size` rounds that length up (default bucket 1400) and the extra bytes are zeros. `parse_data` on the other side returns only the real bytes.
 
-The class docstring is the spec. Short version:
+Worked example. Payload `b"hello"`, bucket 64. The real body is 2 + 5 = 7 bytes. `bucket_size(7, 64)` is 64, so one frame goes out and `parse_data` returns `b"hello"`. A 100-byte payload with bucket 32 does not fit in one frame. `_pad` walks it in steps of 30. The receiver writes each piece in order. That concatenation is the reassembly. `tests/test_defenses.py` checks both.
 
-- Return CONTROL frames unchanged, and return 0 from `delay_seconds` for them.
-- For DATA, `parse_data` to get the real bytes, then `make_data(stream_id, data, pad_to=bucket)`. Pick the bucket yourself (a multiple of 512 bytes is the usual first try). `pad_to` includes the 2-byte length prefix.
-- Append some `make_dummy(...)` frames so the total size is not a pure function of the real payload.
-- Add a few milliseconds of jitter on DATA and DUMMY only.
-- Set `implemented = True` only when a page load works. Until then the control port keeps returning 501, which is what you want.
+`idle_frames` emits one DUMMY of the bucket size every `dummy_interval` seconds (default 0.05) even when the browser is quiet. `Tunnel._idle_loop` polls it. Set `CIPHERPEEK_PAD_INTERVAL=0` to turn chaff off. CONTROL frames are never padded.
 
-Acceptance:
+### The trie
 
-- `curl -x http://127.0.0.1:9050 https://example.com/` still returns a page.
-- `curl -s -X POST localhost:9052/mode -d '{"mode":1}' -H 'Content-Type: application/json'` returns 200, and `GET /mode` reports mode 1.
-- Collect a few visits in mode 0 and the same visits in mode 1. `python -m eval.overhead data/traces/mode0/<site>/000.csv data/traces/mode1/<site>/000.csv` prints a positive bandwidth overhead.
-- Switching back to mode 0 brings sizes back down.
-- `pytest` still passes. Add a unit test that a padded DATA frame still `parse_data`s to the original bytes.
+`RadixTrie.insert` and `match` in `proxy/radix_trie.py`. Directions are only +1 and -1. An edge label is a run of them, and a partial overlap splits the edge. Every node stores the set of template ids that pass through it.
 
-Hint: TCP will segment a big frame, and TLS adds its own bytes. Check a tshark CSV, not only `var/live_trace.csv`, before you decide the buckets are working. The frame log is allowed to look cleaner than the capture.
+Worked example, also the test:
 
-### 2. Radix trie — next block, before morphing
+- insert `[+1, -1, +1]` as `a`, `[+1, -1, -1]` as `b`, `[-1, +1]` as `c`
+- `match([+1, -1])` is `a` and `b`. Two traces share a prefix, so one prefix is not one site.
+- `match([+1, -1, +1])` is only `a`
+- `match([+1, +1])` is empty
+- inserting `a` again does not duplicate it
 
-File: `proxy/radix_trie.py`.
+`match([])` is every id. That is the root.
 
-Implement `insert` and `match` as the module docstring describes. A plain binary trie (one direction, +1 or -1, per edge) is enough for a few dozen templates. A compressed radix trie is optional. Paper: https://arxiv.org/abs/2608.20160 . Use it for the algorithm. The PDF's summary is only a summary.
+### Mode 2, many-to-many morphing
 
-Acceptance, as a new test:
+`ChameleonMorphing` in `proxy/defenses.py`. The pool is built by `hilod_select` in `proxy/candidates.py`.
 
-- Insert `[+1, -1, +1]` as `"a"`, `[+1, -1, -1]` as `"b"`, `[-1, +1]` as `"c"`.
-- `match([+1, -1])` returns a and b.
-- `match([+1, -1, +1])` returns only a.
-- `match([+1, +1])` returns `[]`.
-- Inserting the same id twice does not duplicate it.
+Offline: load mode-0 traces, score them with HiLoD (far from their own class, close to other classes), keep the top half, insert their direction sequences into one trie. The same files must be on the client and the relay. The template id is the relative path, not the site name.
 
-### 3. Chameleon morphing (mode 2) — after the trie tests pass
+Online: the client appends each DATA direction it sends or receives (`observe`). From two directions onward, `match` returns the traces that still fit. If more than 10 remain, it waits, up to 8 directions, then picks one remaining id at random. Random is the many-to-many part. The same site can land on a different template next visit, and different sites can land on one template.
 
-File: `proxy/defenses.py`, class `ChameleonMorphing`. Use the trie. The class docstring has the shape:
+The client sends `CONTROL TARGET <id>` on the tunnel. The relay's `set_target` keeps the template lengths whose direction is -1. The client keeps the +1 lengths. Each side only sends its own direction, so each side follows that subsequence: pad up to the template's next length, or split a large write across several slots (`_shape`). One dummy is inserted when the template still wants another packet in that direction and this write is finished. The delay on that dummy is 2 ms. When the template runs out, later bytes are bucket-padded and morphing stops. That is the paper's trace cut-off, not full-trace morphing, which would keep sending dummies after the page is done.
 
-- Templates come from real mode 0 traces (direction sequence and lengths), not from the site label.
-- On each send, `match` the direction prefix so far and pick one remaining template at random. Random among the matches is the many-to-many part. A deterministic map from site to template gives the forest an easy feature.
-- Shape what you send toward that template with `make_data(..., pad_to=)` , `make_dummy`, and `delay_seconds`. Cap the delay. A template that asks for a long stall will make Chromium time out, and the trace you collect will be a failure, not a morphed page.
-- You only shape frames this process sends. The client shapes browser-to-relay traffic. The relay shapes the reverse. Start with each side doing that independently. If a retrained forest still separates the sites, coordinate the template id with a CONTROL message so both directions come from one template.
-- Pass CONTROL through unchanged.
-- A mode switch builds a new instance. Keep flow state on `self`.
+`parse_data` on each DATA frame, written in order, is the reassembly. DUMMY frames are dropped in `Tunnel.recv_loop` and never touch the socket.
 
-Acceptance:
+### What was simplified, and why
 
-- The trie tests still pass, and a page load works with mode 2 selected.
-- `GET /mode` reports mode 2.
-- You can collect a mode 2 directory with the same sites as mode 0.
+- HiLoD uses packet count, mean size, burst count, mean burst length, and eight signed sizes. The paper also uses inter-packet-time quartiles and short/long burst shares. The short vector is the same kind of signal and stays readable. With fewer than four traces the score has no real neighbors, so every trace is kept.
+- If the exact prefix misses, the code shortens it until `match` hits. The paper's Appendix C uses a z-score and an L2 embedding for that case.
+- The paper synchronizes the chosen template with a run of dummy packets, because a Tor pluggable transport has no side channel. This tunnel already has CONTROL frames inside TLS. The observer sees a packet and cannot read the verb. Dummy-count sync races with real traffic on a multiplexed link, so the code sends `TARGET` instead.
+- The paper's Algorithm 2 flips one direction bit in the template so real packets do not have to sit in a buffer. This code does not flip directions. Cut-off plus a 2 ms dummy is the substitute, so a page load finishes.
+- Each endpoint morphs only the template packets in its own direction. The paper shapes the combined sequence. We cannot emit the peer's direction.
+- No open-world class, no defense-aware autoencoder, no Tor cells.
 
-### 4. Defense-aware experiment — after you can collect mode 1 and mode 2
+### Defense-aware numbers
 
-File: `eval/defense_aware.py`. Replace `run_experiment`. The docstring lists the steps. Use `models.train.load_dataset` and `models.train.cross_validated` rather than a second training script. Use `eval.overhead.overhead_from_traces` on paired visits (same site, same index).
+`python -m eval.defense_aware --simulate data/traces/mode0` replays each visit through the same classes and writes `results/latest.json` plus `results/defense_aware.png`. `source` is `simulated`. `--live data/traces` reads `mode0`, `mode1`, and `mode2` captured with the proxy actually in that mode. Do not mix the two stories.
 
-Write `results/latest.json` with one row per mode you actually ran. Keys the dashboard already reads: `accuracy`, `top3_accuracy`, `bandwidth_overhead`, `time_overhead`, `n_traces`. Leave a mode out if you did not collect it.
+For each mode the script trains a new forest on that mode and cross-validates it. That is the retrained attacker. It also scores the mode-0 forest on the defended traces without retraining. That is zero-shot, stored as `zero_shot_accuracy` and mentioned in `detail`. The dashboard's accuracy column is the retrained number. Overhead is the mean of `eval.overhead` against the paired mode-0 visit.
 
-Two numbers per defended mode matter:
+A row with `unreliable: true`, or a `detail` that says the set is too small, is a pipeline check. It is not a result. The game-plan PDF's percentages are not a substitute.
 
-- Zero-shot: the mode 0 model scored on defended traces.
-- Retrained: a new model trained and tested on the defended traces.
+### Questions a judge may ask
 
-The demo is the gap between them. A defense that only fools the old model is not the result the PDF is claiming, and you should not describe it that way.
+Why doesn't DNS or SNI already name the site? On a normal HTTPS connection, yes. Here the browser only talks to 127.0.0.1:9050, and the capture is filtered to the tunnel port 9051. The hostname is inside the TLS tunnel. Someone watching every interface on this laptop can still see the relay's exit. Say that.
 
-Acceptance:
+Why doesn't padding stop the attack? Fixed buckets and steady dummies can leave the order of bursts and the rough timing in place. An attacker who retrains on padded traces is learning that new shape. Whether it works is an empirical question on a real dataset. A handful of loopback traces does not answer it.
 
-- `python -m eval.defense_aware --traces data/traces` finishes and updates the JSON.
-- The table on http://127.0.0.1:8080 shows your rows.
-- You can say, from your numbers, whether mode 2 beats mode 1 against a retrained model, and what bandwidth and time that cost. If it does not, say that. A measured failure is a better expo slide than a borrowed percentage.
+How do the two ends pick the same template? The client picks from the trie and sends `TARGET` inside the tunnel. The observer's capture has no verb, only lengths. The paper uses dummy counts for the same job because a Tor bridge cannot add our control frame.
 
-There is no CNN and no LLM-topic capture in this tree. Leave both out unless the three items above already work and you still have time on the 17th.
+Is the overhead practical? Read the bandwidth and time columns and the `n_traces` next to them. If the flag says unreliable, say the sample is too small and what you would collect on the lab network.
 
-## Suggested cut of the day and a half
+Why would Barracuda care? Most enterprise traffic is encrypted. Metadata still leaks which site a session was. The product story is what an on-path observer can learn, and what it costs to reduce that.
 
-16 Dec, after you have read this file and run `make test`, `make relay`, `make client`, and `make fetch`:
+### Before the lab
 
-- Implement naive padding and the padding unit test.
-- Collect a small mode 0 batch and a small mode 1 batch (same sites, same visit count).
-- Run `eval.overhead` on one pair so you trust the sign of the number.
-
-17 Dec morning:
-
-- Trie, then its test, then mode 2.
-- One page load under mode 2 before you collect a batch.
-
-17 Dec afternoon:
-
-- `defense_aware.py`, fill the results file, reload the dashboard.
-- Rehearse the three beats: mode 0 guess, mode 1 with the retrained number, mode 2 with the retrained number and the overhead. If a beat is weak on the lab network, say what you measured.
-
-Collect a short calibration batch on the network you will actually use in the Barracuda lab. A model trained on your home link can miss on a different link, and the `unreliable` flag exists so a nine-trace run is not presented as a finding.
-
-## Things that will waste the afternoon
-
-- Editing the frame format. The prefix and the DATA length are the hooks you need.
-- Training on a mix of tshark CSVs and `var/live_trace.csv`.
-- Pointing tshark at port 9050.
-- Quoting the PDF. Quote `results/latest.json`, and read the `detail` string next to the number.
-- Setting `implemented = True` before `curl` through the proxy works. The 501 is there so a half-written `transform` cannot kill a demo that was happily running in mode 0.
+Recollect on the network you will demo. `make lab IFACE=...` if the relay is not on 127.0.0.1, otherwise capture `lo` into `data/traces/lab`, and train that directory. Do not merge it with a home loopback set. Rehearse mode 0, then mode 1 with the retrained number, then mode 2 with the retrained number and the overhead. If a beat is weak, say what you measured.

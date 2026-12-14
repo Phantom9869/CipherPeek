@@ -1,6 +1,8 @@
 {
-  "note": "Accuracy is closed-world cross-validation on traces you collected. Null cells were not measured. Percentages in the game-plan PDF are hypotheses, not results from this repo.",
-  "updated": "2026-12-14T10:47:19.371745+00:00",
+  "note": "Retrained (defense-aware) accuracy on the traces named in dataset. unreliable means the set is too small to quote. Percentages in the game-plan PDF are hypotheses, not these numbers.",
+  "source": "simulated",
+  "dataset": "data/traces/mode0 (9 traces, simulated defenses, not a fresh capture)",
+  "updated": "2026-12-14T12:49:03.678180+00:00",
   "modes": [
     {
       "mode": 0,
@@ -8,36 +10,41 @@
       "accuracy": 1.0,
       "top3_accuracy": 1.0,
       "macro_f1": 1.0,
+      "zero_shot_accuracy": 1.0,
       "bandwidth_overhead": 0.0,
       "time_overhead": 0.0,
       "n_traces": 9,
       "unreliable": true,
-      "detail": "3-fold stratified CV on 9 traces, 3 sites. Top-3 is uninformative with 3 or fewer sites. Too small to quote as a result; this checks the pipeline.",
-      "xgboost_accuracy": null
+      "source": "simulated",
+      "detail": "simulated. 3-fold retrained CV on 9 traces, 3 sites. Retrained accuracy 1.000. Zero-shot from the mode 0 model 1.000. Top-3 is uninformative with 3 or fewer sites. Too small to quote as a finding."
     },
     {
       "mode": 1,
       "name": "naive_padding",
-      "accuracy": null,
-      "top3_accuracy": null,
-      "macro_f1": null,
-      "bandwidth_overhead": null,
-      "time_overhead": null,
-      "n_traces": 0,
+      "accuracy": 1.0,
+      "top3_accuracy": 1.0,
+      "macro_f1": 1.0,
+      "zero_shot_accuracy": 1.0,
+      "bandwidth_overhead": 1.6815442755951575,
+      "time_overhead": 0.0,
+      "n_traces": 9,
       "unreliable": true,
-      "detail": "not measured \u2014 implement Mode 1, then eval/defense_aware.py"
+      "source": "simulated",
+      "detail": "simulated. 3-fold retrained CV on 9 traces, 3 sites. Retrained accuracy 1.000. Zero-shot from the mode 0 model 1.000. Top-3 is uninformative with 3 or fewer sites. Too small to quote as a finding."
     },
     {
       "mode": 2,
       "name": "chameleon",
-      "accuracy": null,
-      "top3_accuracy": null,
-      "macro_f1": null,
-      "bandwidth_overhead": null,
-      "time_overhead": null,
-      "n_traces": 0,
+      "accuracy": 1.0,
+      "top3_accuracy": 1.0,
+      "macro_f1": 1.0,
+      "zero_shot_accuracy": 1.0,
+      "bandwidth_overhead": 0.8509063124369449,
+      "time_overhead": 0.1250606163468071,
+      "n_traces": 9,
       "unreliable": true,
-      "detail": "not measured \u2014 implement the radix trie and Mode 2, then eval/defense_aware.py"
+      "source": "simulated",
+      "detail": "simulated. 3-fold retrained CV on 9 traces, 3 sites. Retrained accuracy 1.000. Zero-shot from the mode 0 model 1.000. Top-3 is uninformative with 3 or fewer sites. Too small to quote as a finding."
     }
   ]
 }

@@ -125,6 +125,11 @@ async def handle_tunnel(
             await close_exit(frame.stream_id, tell_client=False)
         elif verb == "MODE":
             await switch_mode(args)
+        elif verb == "TARGET":
+            # The client picked a morphing template. Dummies and split DATA
+            # that follow are shaped toward that same template.
+            if args:
+                tunnel.defense.set_target(args[0])
         else:
             log.warning("ignoring control verb %r", verb)
 
@@ -152,7 +157,7 @@ async def handle_tunnel(
     async def switch_mode(args: list[str]) -> None:
         try:
             mode = int(args[0])
-            new_defense = require_implemented(mode)
+            new_defense = require_implemented(mode, role=tunnel.defense.role)
         except (ValueError, IndexError, NotImplementedError) as exc:
             await tunnel.send(Frame(F_CONTROL, 0, control_body("MODE_FAIL", str(exc))))
             return
@@ -196,7 +201,7 @@ async def serve_relay(
     async def handler(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         # A fresh instance per connection. Mode switches do not leak into the next one
         # until the client sends MODE again, which it does on every reconnect.
-        await handle_tunnel(reader, writer, make_defense(initial.mode))
+        await handle_tunnel(reader, writer, make_defense(initial.mode, role="relay"))
 
     server = await asyncio.start_server(handler, host, port, ssl=ctx)
     sockets = ", ".join(str(s.getsockname()) for s in (server.sockets or []))

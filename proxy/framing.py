@@ -40,11 +40,16 @@ MAX_BODY_LEN = _PREFIX + MAX_BODY
 
 @dataclass(slots=True)
 class Frame:
-    """One tunnel frame. ``body`` is the raw body, not the inner DATA bytes."""
+    """One tunnel frame. ``body`` is the raw body, not the inner DATA bytes.
+
+    ``delay`` is local only. It is not written on the wire. The sender
+    sleeps that long before this frame. Decoding always yields delay 0.
+    """
 
     ftype: int
     stream_id: int
     body: bytes
+    delay: float = 0.0
 
 
 def wire_size(frame: Frame) -> int:

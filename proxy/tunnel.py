@@ -69,6 +69,7 @@ class Tunnel:
         self._decoder = FrameDecoder()
         # Created on first send so importing this module does not need a running loop.
         self._lock: asyncio.Lock | None = None
+        self._idle_task: asyncio.Task[None] | None = None
 
     def set_defense(self, defense: Defense) -> None:
         self.defense = defense
@@ -76,21 +77,53 @@ class Tunnel:
     async def send(self, frame: Frame) -> None:
         """Shape ``frame`` with the defense and write the results, in order."""
 
-        frames = self.defense.transform(frame)
+        self._ensure_idle()
+        await self._write(self.defense.transform(frame))
+
+    async def _write(self, frames: list[Frame]) -> None:
+        if not frames:
+            return
         if self._lock is None:
             self._lock = asyncio.Lock()
         async with self._lock:
             for item in frames:
-                delay = self.defense.delay_seconds(item)
+                delay = item.delay or self.defense.delay_seconds(item)
                 if delay > 0:
                     await asyncio.sleep(delay)
                 self.writer.write(encode(item))
                 self._log(self.out_sign, wire_size(item))
             await self.writer.drain()
 
-    async def recv_loop(self, on_frame: OnFrame) -> None:
-        """Read until EOF. DUMMY frames are logged and swallowed."""
+    def _ensure_idle(self) -> None:
+        if self._idle_task is not None and not self._idle_task.done():
+            return
+        self._idle_task = asyncio.create_task(self._idle_loop())
 
+    async def _idle_loop(self) -> None:
+        """Let the defense emit constant-rate dummies while the app is quiet."""
+
+        try:
+            while not self.closed:
+                await asyncio.sleep(0.02)
+                if self.closed:
+                    return
+                frames = self.defense.idle_frames(time.monotonic())
+                if frames:
+                    await self._write(frames)
+        except asyncio.CancelledError:
+            return
+        except (ConnectionError, OSError):
+            return
+
+    async def recv_loop(self, on_frame: OnFrame) -> None:
+        """Read until EOF. DUMMY frames are logged and swallowed.
+
+        Several DATA frames that were one application write, split by a
+        defense, arrive in order. The caller writes each ``parse_data``
+        result to the socket, which is the reassembly.
+        """
+
+        self._ensure_idle()
         try:
             while True:
                 data = await self.reader.read(65536)
@@ -106,6 +139,8 @@ class Tunnel:
 
     def close(self) -> None:
         self.closed = True
+        if self._idle_task is not None and not self._idle_task.done():
+            self._idle_task.cancel()
         try:
             self.writer.close()
         except OSError as exc:

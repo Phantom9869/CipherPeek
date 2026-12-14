@@ -9,14 +9,13 @@ from urllib.request import ProxyHandler, build_opener
 
 from proxy.certs import ensure_certs
 from proxy.client import serve_client
-from proxy.defenses import NoDefense, NaivePadding
-from proxy.framing import make_data
+from proxy.defenses import NoDefense
 from proxy.relay import serve_relay
 
 
 class _Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802 - stdlib name
-        body = b"cipherpeek-ok"
+        body = b"B" * 8000 if self.path.startswith("/big") else b"cipherpeek-ok"
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Connection", "close")
@@ -28,17 +27,7 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 def test_fetch_through_tunnel(tmp_path: Path):
-    asyncio.run(asyncio.wait_for(_run(tmp_path), timeout=30))
-
-
-def test_padding_stub_raises():
-    frame = make_data(1, b"abc")
-    try:
-        NaivePadding().transform(frame)
-    except NotImplementedError as exc:
-        assert "naive_padding" in str(exc)
-    else:
-        raise AssertionError("expected NotImplementedError")
+    asyncio.run(asyncio.wait_for(_run(tmp_path), timeout=60))
 
 
 async def _run(tmp_path: Path) -> None:
@@ -68,12 +57,18 @@ async def _run(tmp_path: Path) -> None:
         assert body == b"cipherpeek-ok"
         socks_body = await _socks_get(proxy_port, "127.0.0.1", origin)
         assert b"cipherpeek-ok" in socks_body
-        status, payload = await _request(control_port, "POST", "/mode", {"mode": 1})
-        assert status == 501
-        assert "not implemented" in payload["error"].lower()
-        status, payload = await _request(control_port, "GET", "/mode", None)
-        assert status == 200
-        assert payload["mode"] == 0
+        # The tunnel stays up across mode changes. Each fetch is a new browser
+        # connection; the client-relay TLS session is not restarted.
+        for mode in (1, 2, 0):
+            status, payload = await _request(control_port, "POST", "/mode", {"mode": mode})
+            assert status == 200, payload
+            assert payload["mode"] == mode
+            health, health_body = await _request(control_port, "GET", "/health", None)
+            assert health == 200 and health_body.get("tunnel") is True
+            again = await asyncio.to_thread(_fetch, proxy_port, origin)
+            assert again == b"cipherpeek-ok"
+        big = await asyncio.to_thread(_fetch_path, proxy_port, origin, "/big")
+        assert big == b"B" * 8000
     finally:
         _client.stop()
         tunnel_task.cancel()
@@ -89,8 +84,12 @@ async def _run(tmp_path: Path) -> None:
 
 
 def _fetch(proxy_port: int, origin: int) -> bytes:
+    return _fetch_path(proxy_port, origin, "/")
+
+
+def _fetch_path(proxy_port: int, origin: int, path: str) -> bytes:
     opener = build_opener(ProxyHandler({"http": f"http://127.0.0.1:{proxy_port}"}))
-    with opener.open(f"http://127.0.0.1:{origin}/", timeout=8) as resp:
+    with opener.open(f"http://127.0.0.1:{origin}{path}", timeout=15) as resp:
         return resp.read()
 
 

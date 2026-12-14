@@ -2,7 +2,7 @@
 
 CipherPeek is a small lab for a closed-world website-fingerprinting demo. A browser talks to a local proxy. The proxy carries that traffic to an exit relay inside a TLS tunnel you control. An observer who sees only the tunnel — timestamp, direction, and length — tries to guess which site was visited. Defenses (padding, and later traffic morphing) run on the frames, because you operate both ends of the tunnel.
 
-This repository is the plumbing: the tunnel, the collector, the feature code, a random-forest baseline, overhead math, and a live page. The research pieces are stubs with docstrings. See [READ_FIRST.md](READ_FIRST.md) for the reading order and the work that is still yours.
+The tunnel, collector, features, random-forest baseline, both defenses, and the defense-aware eval are in the tree. See [READ_FIRST.md](READ_FIRST.md) for the reading order and how mode 1 and mode 2 work.
 
 The attached game-plan PDF is the original brief. Treat the accuracy and overhead percentages in that PDF as hypotheses. Nothing in this repo measured them, and the code does not assume they are true.
 
@@ -67,7 +67,13 @@ make collect                 # overnight default. VISITS=3 LIMIT=2 for a smoke r
 make train
 ```
 
-`make collect` asks the control port to confirm the mode, then records whatever the proxy is doing. Stay on mode 0 until the stubs are implemented. The relay and the client must already be up (`make relay`, `make client`), unless you used `scripts/demo.sh`.
+`make collect` asks the control port to confirm the mode, then records whatever the proxy is doing. The relay and the client must already be up (`make relay`, `make client`), unless you used `scripts/demo.sh`.
+
+```bash
+python -m eval.defense_aware --simulate data/traces/mode0
+```
+
+That replays the defenses offline. The JSON says `simulated`. A live collection is `--live data/traces` after you have `mode0`, `mode1`, and `mode2` directories. Small runs stay marked unreliable.
 
 Lab network: if the relay stays on `127.0.0.1`, keep capturing `lo` but write a separate directory (`--out data/traces/lab`) and train that directory. Packet sizes on loopback are not Ethernet sizes. If the client dials a relay on another address, capture the NIC that carries that flow, not the NIC that merely reaches the web:
 
@@ -82,7 +88,9 @@ python -m models.train --traces data/traces/lab
 | Path | Role |
 | --- | --- |
 | `proxy/framing.py` | Length-prefixed frames. DATA carries a real-length prefix so padding can be stripped. |
-| `proxy/defenses.py` | `Defense`, `NoDefense`, and the two stubs. |
+| `proxy/defenses.py` | Mode 0 pass-through, mode 1 buckets, mode 2 morphing. |
+| `proxy/radix_trie.py` | Direction-prefix trie for mode 2. |
+| `proxy/candidates.py` | HiLoD pool selection from mode-0 traces. |
 | `proxy/radix_trie.py` | Stub for the direction-prefix trie. |
 | `proxy/tunnel.py` | Read and write frames. Applies the defense on the way out. Drops dummies on the way in. |
 | `proxy/relay.py` | Exit side. Opens real TCP connections. |
@@ -94,7 +102,7 @@ python -m models.train --traces data/traces/lab
 | `models/train.py` | Random forest, optional XGBoost, confusion matrix, `results/latest.json`. |
 | `models/infer_live.py` | Top-3 on a tshark CSV, including one visit window. |
 | `eval/overhead.py` | Bandwidth and time overhead. |
-| `eval/defense_aware.py` | Stub for the retrain-on-the-defense experiment. |
+| `eval/defense_aware.py` | Retrain-on-the-defense eval, simulated or live. |
 | `dashboard/` | Guess, packet strip, visit box, mode toggle, results table. |
 | `scripts/demo.sh` | Relay, client, live capture, dashboard. Ctrl+C stops them. |
 
@@ -118,7 +126,8 @@ Labels are the directory name: `data/traces/mode0/github.com/000.csv`.
 - The self-signed cert stops a passive reader on the tunnel port. It is not a substitute for a real CA, and the cert's names are only `localhost` and `127.0.0.1`. Start the relay and the client after `certs/` exists, or let them share the lock in `proxy/certs.py`. Two processes generating a key at the same instant used to disagree about which cert was current.
 - Loopback capture (`--iface lo`) records large packets. The loopback MTU is often 64KB, so lengths are not chopped at 1500 the way they are on Ethernet. A model trained on `lo` will not match a capture from a real NIC, and the other way around. Calibrate on the network you will demo.
 - Headless Chromium is blocked by some sites. Those visits are logged and skipped.
-- Mode 1, mode 2, the radix trie, and `eval/defense_aware.py` raise `NotImplementedError`. There is no CNN and no LLM-topic collector. Those were in the PDF; they are out of this plumbing on purpose.
+- There is no CNN and no LLM-topic collector. Those were in the PDF and are out of scope here.
+- Mode 2 is a cut-down Chameleon: see READ_FIRST.md for the list of simplifications. It is not a reproduction of the paper's Tor experiment.
 - A training run with a handful of traces is marked `unreliable` in `results/latest.json`. That flag means the number only checks that the pipeline runs.
 
 ## Threat model, one paragraph

@@ -216,7 +216,7 @@ class Client:
         """Ask the relay to change defense. Returns an HTTP status and a JSON body."""
 
         try:
-            defense = require_implemented(mode)
+            defense = require_implemented(mode, role=self.defense.role)
         except ValueError as exc:
             return 400, {"error": str(exc), "mode": self.mode}
         except NotImplementedError as exc:
@@ -250,6 +250,9 @@ class Client:
         if frame.ftype == F_CONTROL:
             await self._on_control(frame)
         elif frame.ftype == F_DATA:
+            # Incoming direction, in observer coordinates. Mode 2 uses this
+            # prefix to pick a template. Other modes ignore it.
+            self.defense.observe(-1)
             stream = self.streams.get(frame.stream_id)
             if stream is None:
                 return
