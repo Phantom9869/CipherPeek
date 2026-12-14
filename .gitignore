@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+certs/*.crt
+certs/*.key
+certs/*.tmp
+certs/.gen.lock
+var/*.csv
+.mplconfig/
+*.egg-info/
+.coverage
+htmlcov/

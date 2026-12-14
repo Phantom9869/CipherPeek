@@ -1,0 +1,21 @@
+{
+  "note": "Accuracy is closed-world cross-validation on traces you collected. Null cells were not measured. Percentages in the game-plan PDF are hypotheses, not results from this repo.",
+  "mode0": {
+    "mode": 0,
+    "name": "passthrough",
+    "accuracy": 1.0,
+    "top3_accuracy": 1.0,
+    "macro_f1": 1.0,
+    "bandwidth_overhead": 0.0,
+    "time_overhead": 0.0,
+    "n_traces": 9,
+    "unreliable": true,
+    "detail": "3-fold stratified CV on 9 traces, 3 sites. Top-3 is uninformative with 3 or fewer sites. Too small to quote as a result; this checks the pipeline.",
+    "xgboost_accuracy": null
+  },
+  "per_site": {
+    "en.wikipedia.org": 3,
+    "example.com": 3,
+    "news.ycombinator.com": 3
+  }
+}

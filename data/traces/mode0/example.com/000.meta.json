@@ -1,0 +1,10 @@
+{
+  "label": "example.com",
+  "url": "https://example.com/",
+  "mode": 0,
+  "visit": 0,
+  "backend": "tshark",
+  "iface": "lo",
+  "tunnel_port": 9051,
+  "n_packets": 33
+}

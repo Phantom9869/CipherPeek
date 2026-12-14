@@ -1,0 +1,43 @@
+{
+  "note": "Accuracy is closed-world cross-validation on traces you collected. Null cells were not measured. Percentages in the game-plan PDF are hypotheses, not results from this repo.",
+  "updated": "2026-12-14T10:47:19.371745+00:00",
+  "modes": [
+    {
+      "mode": 0,
+      "name": "passthrough",
+      "accuracy": 1.0,
+      "top3_accuracy": 1.0,
+      "macro_f1": 1.0,
+      "bandwidth_overhead": 0.0,
+      "time_overhead": 0.0,
+      "n_traces": 9,
+      "unreliable": true,
+      "detail": "3-fold stratified CV on 9 traces, 3 sites. Top-3 is uninformative with 3 or fewer sites. Too small to quote as a result; this checks the pipeline.",
+      "xgboost_accuracy": null
+    },
+    {
+      "mode": 1,
+      "name": "naive_padding",
+      "accuracy": null,
+      "top3_accuracy": null,
+      "macro_f1": null,
+      "bandwidth_overhead": null,
+      "time_overhead": null,
+      "n_traces": 0,
+      "unreliable": true,
+      "detail": "not measured \u2014 implement Mode 1, then eval/defense_aware.py"
+    },
+    {
+      "mode": 2,
+      "name": "chameleon",
+      "accuracy": null,
+      "top3_accuracy": null,
+      "macro_f1": null,
+      "bandwidth_overhead": null,
+      "time_overhead": null,
+      "n_traces": 0,
+      "unreliable": true,
+      "detail": "not measured \u2014 implement the radix trie and Mode 2, then eval/defense_aware.py"
+    }
+  ]
+}

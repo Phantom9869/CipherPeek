@@ -1,0 +1,30 @@
+# Closed-world demo list. One site per line. https is assumed unless the
+# line already has a scheme. Blank lines and lines starting with # are skipped.
+#
+# This is a convenience sample of popular hosts, not a slice of the web
+# you can generalize from. Some of them block headless Chromium; capture.py
+# logs that visit and moves on.
+#
+# example.com is useful as a tunnel smoke test (curl). It is a tiny page,
+# so leave it out of a training set or it becomes a trivially easy class.
+
+en.wikipedia.org
+github.com
+stackoverflow.com
+news.ycombinator.com
+www.bbc.com
+www.nytimes.com
+www.theguardian.com
+www.reddit.com
+www.amazon.com
+www.cloudflare.com
+www.mozilla.org
+www.apple.com
+www.microsoft.com
+www.imdb.com
+www.cnn.com
+archive.org
+www.linkedin.com
+openai.com
+www.weather.gov
+developer.mozilla.org
