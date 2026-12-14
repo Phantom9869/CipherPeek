@@ -127,6 +127,60 @@ def check_proxy(control_port: int, mode: int) -> None:
         raise SystemExit(f"proxy refused mode {mode}: {detail}") from exc
 
 
+def tshark_command(iface: str, tunnel_port: int) -> list[str]:
+    """The field list the training CSVs and the live capture both use.
+
+    ``stdbuf`` is prepended when it exists so "Capturing on ..." and packet
+    lines are not stuck in a block buffer when stderr/stdout is a pipe.
+    """
+
+    cmd = [
+        "tshark",
+        "-i",
+        iface,
+        "-n",
+        "-l",
+        "-f",
+        f"tcp port {tunnel_port}",
+        "-T",
+        "fields",
+        "-e",
+        "frame.time_epoch",
+        "-e",
+        "tcp.srcport",
+        "-e",
+        "tcp.dstport",
+        "-e",
+        "frame.len",
+        "-E",
+        "separator=,",
+        "-E",
+        "occurrence=f",
+    ]
+    if shutil.which("stdbuf"):
+        return ["stdbuf", "-oL", "-eL", *cmd]
+    return cmd
+
+
+def visit_done(directory: Path, visit: int, min_packets: int = 5) -> bool:
+    """True when this visit already has a usable CSV, so a rerun can skip it.
+
+    A header-only file, or a handful of packets from a crashed browser, is
+    not done. The next run overwrites it.
+    """
+
+    path = directory / f"{visit:03d}.csv"
+    if not path.exists():
+        return False
+    rows = 0
+    for line in path.read_text().splitlines():
+        if line and not line.startswith("ts"):
+            rows += 1
+            if rows >= min_packets:
+                return True
+    return False
+
+
 def parse_tshark(text: str, tunnel_port: int) -> list[tuple[float, int, int]]:
     """Parse tshark field output into ``(ts, direction, length)`` rows."""
 
@@ -166,34 +220,7 @@ async def capture_with_tshark(iface: str, tunnel_port: int, browse) -> list[tupl
 
     if shutil.which("tshark") is None:
         raise CaptureError("tshark is not installed. " + PERMISSION_HELP)
-    cmd = [
-        "tshark",
-        "-i",
-        iface,
-        "-n",
-        "-l",
-        "-f",
-        f"tcp port {tunnel_port}",
-        "-T",
-        "fields",
-        "-e",
-        "frame.time_epoch",
-        "-e",
-        "tcp.srcport",
-        "-e",
-        "tcp.dstport",
-        "-e",
-        "frame.len",
-        "-E",
-        "separator=,",
-        "-E",
-        "occurrence=f",
-    ]
-    # stderr is fully buffered when it is a pipe, which hides "Capturing on ..."
-    # until tshark exits. stdbuf makes that line show up so we don't start the
-    # browser before dumpcap is armed.
-    if shutil.which("stdbuf"):
-        cmd = ["stdbuf", "-oL", "-eL", *cmd]
+    cmd = tshark_command(iface, tunnel_port)
     proc = await asyncio.create_subprocess_exec(
         *cmd,
         stdout=asyncio.subprocess.PIPE,
@@ -331,18 +358,39 @@ def save_trace(directory: Path, visit: int, rows: list[tuple[float, int, int]], 
     return csv_path
 
 
+def _clock(seconds: float) -> str:
+    whole = int(seconds)
+    return f"{whole // 60}m{whole % 60:02d}s"
+
+
 async def run(args: argparse.Namespace) -> None:
     if args.tunnel_port == args.proxy_port:
         raise SystemExit("tunnel port and proxy port are the same. Capture the TLS port, not 9050.")
+    if args.lab and args.iface.lower() in {"lo", "loopback", "any"}:
+        raise SystemExit(LAB_HELP)
     check_proxy(args.control_port, args.mode)
     sites = load_sites(Path(args.sites), args.limit)
     out = Path(args.out)
+    total = len(sites) * args.visits
+    print(
+        f"collecting {len(sites)} sites x {args.visits} visits = {total} "
+        f"iface={args.iface} out={out} (existing visits with >={MIN_PACKETS} packets are skipped)",
+        flush=True,
+    )
     failures: list[str] = []
     saved = 0
+    skipped = 0
+    index = 0
+    started = asyncio.get_running_loop().time()
     for line in sites:
         host, url = site_url(line)
         for visit in range(args.visits):
-            log.info("visit %s %s/%s", url, visit + 1, args.visits)
+            index += 1
+            prefix = f"[{index}/{total}] {host} visit {visit + 1}/{args.visits}"
+            if visit_done(out / host, visit, MIN_PACKETS):
+                skipped += 1
+                print(f"{prefix} skip (already captured) | {_clock(asyncio.get_running_loop().time() - started)}", flush=True)
+                continue
 
             async def one_browse(url: str = url) -> None:
                 await browse(url, args.proxy_port)
@@ -365,8 +413,9 @@ async def run(args: argparse.Namespace) -> None:
                 else:
                     raise SystemExit(str(exc)) from exc
             except Exception as exc:
-                log.error("%s visit %s failed: %s", host, visit, exc)
+                log.error("%s failed: %s", prefix, exc)
                 failures.append(f"{host} visit {visit}: {exc}")
+                print(f"{prefix} FAILED {exc}", flush=True)
                 continue
             meta = {
                 "label": host,
@@ -377,33 +426,78 @@ async def run(args: argparse.Namespace) -> None:
                 "iface": args.iface,
                 "tunnel_port": args.tunnel_port,
                 "n_packets": len(rows),
+                "lab": bool(args.lab),
             }
             path = save_trace(out / host, visit, rows, meta)
             saved += 1
-            log.info("wrote %s (%s packets)", path, len(rows))
-    print(f"saved {saved} traces under {out}")
+            print(
+                f"{prefix} {len(rows)} packets -> {path} | saved {saved} skipped {skipped} "
+                f"failed {len(failures)} | {_clock(asyncio.get_running_loop().time() - started)}",
+                flush=True,
+            )
+    print(f"done: saved {saved}, skipped {skipped}, failed {len(failures)}, under {out}", flush=True)
     if failures:
-        print("failed visits:")
+        print("failed visits:", flush=True)
         for item in failures:
-            print(f"  {item}")
+            print(f"  {item}", flush=True)
+
+
+LAB_HELP = """
+--lab refuses lo, loopback, and any.
+
+The tunnel packets show up on a NIC only when the client is not talking to
+127.0.0.1. Bind the relay to the lab address and point the client at it:
+
+    python -m proxy.relay --listen 0.0.0.0:9051
+    python -m proxy.client --relay <lab-ip>:9051
+
+The certificate must name that address. Delete certs/ and regenerate:
+
+    python scripts/gen_certs.py --force --san IP:<lab-ip>
+
+Find the NIC that carries that flow (not the one that merely reaches the internet):
+
+    ip route get <lab-ip>
+    dumpcap -D
+
+Then, with the relay and client already up:
+
+    python -m collector.capture --lab --iface eth0
+
+Traces land in data/traces/lab. Train that directory on its own.
+Do not mix it with a loopback collection: packet sizes differ.
+
+Same laptop, relay still on 127.0.0.1: the tunnel is on lo even on lab
+Wi-Fi. Recollect there with --iface lo --out data/traces/lab so the set
+stays separate, and expect the timing to change because the exit path changed.
+"""
+
+MIN_PACKETS = 5
 
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser(description="Collect tunnel traces with Chromium and tshark")
     parser.add_argument("--sites", default="collector/sites.txt")
-    parser.add_argument("--visits", type=int, default=3)
+    parser.add_argument("--visits", type=int, default=30, help="visits per site (default 30)")
     parser.add_argument("--limit", type=int, default=0, help="use only the first N sites; 0 means all")
     parser.add_argument("--proxy-port", type=int, default=9050)
     parser.add_argument("--control-port", type=int, default=9052)
     parser.add_argument("--tunnel-port", type=int, default=9051)
     parser.add_argument("--iface", default="lo")
     parser.add_argument("--mode", type=int, default=0, choices=(0, 1, 2))
-    parser.add_argument("--out", default="data/traces/mode0")
+    parser.add_argument("--out", default=None, help="default data/traces/mode0, or data/traces/lab with --lab")
     parser.add_argument("--backend", choices=("auto", "tshark", "scapy"), default="auto")
+    parser.add_argument(
+        "--lab",
+        action="store_true",
+        help="capture on a real NIC into data/traces/lab; refuses lo",
+    )
     args = parser.parse_args()
     if args.limit == 0:
         args.limit = None
+    if args.out is None:
+        args.out = "data/traces/lab" if args.lab else "data/traces/mode0"
     asyncio.run(run(args))
 
 

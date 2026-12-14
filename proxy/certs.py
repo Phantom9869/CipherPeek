@@ -16,27 +16,45 @@ import subprocess
 from pathlib import Path
 
 
-def ensure_certs(directory: Path) -> tuple[Path, Path]:
+def ensure_certs(
+    directory: Path,
+    extra_sans: list[str] | None = None,
+    force: bool = False,
+) -> tuple[Path, Path]:
     """Return ``(cert_path, key_path)``, creating them with openssl if needed.
 
     The relay and the client both call this at startup. A lock keeps them
     from each writing a different key pair, which shows up later as
     ``CERTIFICATE_VERIFY_FAILED`` even though both files look present.
+
+    ``extra_sans`` entries look like ``IP:10.0.0.8`` or ``DNS:relay.lab``.
+    Pass ``force=True`` to replace a cert that is already on disk.
     """
 
     directory.mkdir(parents=True, exist_ok=True)
     cert = directory / "relay.crt"
     key = directory / "relay.key"
+    sans = [_check_san(item) for item in (extra_sans or [])]
     lock_path = directory / ".gen.lock"
     with lock_path.open("a") as lock:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
-        if cert.exists() and key.exists():
+        if cert.exists() and key.exists() and not force:
+            if sans:
+                raise RuntimeError("certs/ already exists. Re-run with --force to add a SAN.")
             return cert, key
-        _generate(cert, key)
+        _generate(cert, key, sans)
     return cert, key
 
 
-def _generate(cert: Path, key: Path) -> None:
+def _check_san(item: str) -> str:
+    if not (item.startswith("DNS:") or item.startswith("IP:")):
+        raise ValueError(f"SAN must look like DNS:name or IP:address, not {item!r}")
+    if any(ch in item for ch in " \n\t,"):
+        raise ValueError(f"SAN contains whitespace or a comma: {item!r}")
+    return item
+
+
+def _generate(cert: Path, key: Path, extra_sans: list[str] | None = None) -> None:
     # Write beside the final names, then replace. A reader never sees a cert
     # whose key has not landed yet.
     tmp_cert = cert.with_suffix(".crt.tmp")
@@ -57,7 +75,7 @@ def _generate(cert: Path, key: Path) -> None:
         "-subj",
         "/CN=localhost",
         "-addext",
-        "subjectAltName=DNS:localhost,IP:127.0.0.1",
+        "subjectAltName=" + ",".join(["DNS:localhost", "IP:127.0.0.1", *(extra_sans or [])]),
     ]
     try:
         subprocess.run(cmd, check=True, capture_output=True)

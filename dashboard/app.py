@@ -1,11 +1,14 @@
 """FastAPI console for the expo demo.
 
-Serves one HTML page and a WebSocket. The page does not capture packets.
-It tails ``var/live_trace.csv`` (frame sizes the client proxy logged) and
-asks the proxy control port which defense is active. Scoring uses the
-random forest in ``models/artifacts/model.joblib`` when that file exists.
+Serves one HTML page and a WebSocket. Scoring uses a tshark capture of the
+tunnel (``var/live_packets.csv`` by default): the same ``frame.len`` series
+``models/train.py`` was fit on. The proxy frame log is not scored.
 
-Run from the repo root:
+``POST /api/visit`` loads one site through the proxy in a fresh Chromium
+context. The guess uses only packets from that visit, so a later page does
+not dilute it.
+
+Run from the repo root, after the relay, the client, and live_capture:
 
     python -m uvicorn dashboard.app:app --host 127.0.0.1 --port 8080
 """
@@ -15,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import time
 from pathlib import Path
 
 import numpy as np
@@ -22,22 +26,39 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
+from collector.capture import browse, site_url
 from models.infer_live import classify_window, load_model
 
 ROOT = Path(__file__).resolve().parents[1]
-LIVE_LOG = ROOT / "var" / "live_trace.csv"
+PACKETS = Path(os.environ.get("CIPHERPEEK_PACKETS", ROOT / "var" / "live_packets.csv"))
 RESULTS = ROOT / "results" / "latest.json"
 MODEL = ROOT / "models" / "artifacts" / "model.joblib"
 STATIC = Path(__file__).resolve().parent / "static" / "index.html"
-# host:port of proxy/client.py's control listener.
 CONTROL = os.environ.get("CIPHERPEEK_CONTROL", "127.0.0.1:9052")
+PROXY_PORT = int(os.environ.get("CIPHERPEEK_PROXY", "9050"))
+# A guess needs a handful of packets. Fewer than this stays "still collecting".
+MIN_PACKETS = 8
 
 app = FastAPI(title="CipherPeek")
 _model_cache: dict[str, object] = {"mtime": None, "bundle": None}
+# One visit at a time. t0/t1 are epoch seconds matching tshark's timestamps.
+_visit: dict[str, object] = {
+    "status": "idle",
+    "url": "",
+    "host": "",
+    "t0": None,
+    "t1": None,
+    "error": "",
+}
+_visit_task: asyncio.Task[None] | None = None
 
 
 class ModeIn(BaseModel):
     mode: int
+
+
+class VisitIn(BaseModel):
+    url: str
 
 
 @app.get("/")
@@ -56,6 +77,28 @@ async def api_mode(body: ModeIn) -> JSONResponse:
     return JSONResponse(payload, status_code=status)
 
 
+@app.get("/api/visit")
+async def api_visit_status() -> JSONResponse:
+    snap = await snapshot()
+    return JSONResponse({"visit": snap["visit"], "prediction": snap["prediction"], "message": snap["message"]})
+
+
+@app.post("/api/visit")
+async def api_visit(body: VisitIn) -> JSONResponse:
+    global _visit_task
+    if _visit["status"] == "running":
+        return JSONResponse({"error": "a visit is already running"}, status_code=409)
+    try:
+        host, url = site_url(body.url.strip())
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    if not host or any(ch.isspace() for ch in body.url):
+        return JSONResponse({"error": "pass a host or a single url"}, status_code=400)
+    _visit.update({"status": "running", "url": url, "host": host, "t0": None, "t1": None, "error": ""})
+    _visit_task = asyncio.create_task(_run_visit(url))
+    return JSONResponse({"status": "running", "url": url, "host": host})
+
+
 @app.websocket("/ws")
 async def ws(websocket: WebSocket) -> None:
     await websocket.accept()
@@ -67,32 +110,83 @@ async def ws(websocket: WebSocket) -> None:
         return
 
 
-async def snapshot() -> dict[str, object]:
-    """One console frame: mode, recent frames, top-3, and the results table."""
+async def _run_visit(url: str) -> None:
+    """Load ``url`` and freeze the packet window when the browser closes.
 
-    packets = _tail_packets(LIVE_LOG, limit=120)
+    ``t0`` starts a little early so the TCP handshake is inside the window.
+    ``t1`` stays open while the visit runs, then closes after a short pause
+    so tshark can flush the last lines.
+    """
+
+    _visit["t0"] = time.time() - 0.3
+    _visit["t1"] = None
+    try:
+        await browse(url, PROXY_PORT)
+        await asyncio.sleep(0.5)
+        _visit["t1"] = time.time() + 0.2
+        _visit["status"] = "done"
+    except Exception as exc:
+        _visit["t1"] = time.time() + 0.2
+        _visit["status"] = "error"
+        _visit["error"] = str(exc)
+
+
+async def snapshot() -> dict[str, object]:
+    """One console frame. The guess is the current visit's tunnel packets only."""
+
     mode_status, mode_body = await _control("GET", "/mode", None)
-    prediction: dict[str, object] | None = None
-    message = ""
-    if len(packets) < 8:
-        message = "Waiting for tunnel traffic."
+    recent = _tail_packets(PACKETS, limit=4000)
+    t0 = _visit["t0"]
+    t1 = _visit["t1"]
+    if isinstance(t0, float):
+        window = [row for row in recent if row["ts"] >= t0 and (t1 is None or row["ts"] <= t1)]
+        shown = window[-120:]
     else:
+        window = []
+        shown = recent[-80:]
+    prediction: dict[str, object] | None = None
+    message = _status_message(window)
+    if len(window) >= MIN_PACKETS:
         bundle = _cached_model()
         if bundle is None:
-            message = "No model yet. Run make train after you have traces."
+            message = "No model yet. Run make train on tshark traces, then restart the dashboard."
         else:
-            ts, direction, length = _columns(packets)
+            ts, direction, length = _columns(window)
             guesses = classify_window(bundle, ts, direction, length, k=3)
-            prediction = {"top": guesses, "window": len(packets)}
+            prediction = {"top": guesses, "window": len(window)}
     return {
         "proxy_up": mode_status == 200,
         "mode": mode_body if mode_status == 200 else None,
         "mode_error": None if mode_status == 200 else mode_body,
-        "packets": packets,
+        "packets": shown,
         "prediction": prediction,
         "message": message,
+        "visit": {
+            "status": _visit["status"],
+            "url": _visit["url"],
+            "host": _visit["host"],
+            "packets": len(window),
+            "error": _visit["error"],
+        },
+        "capture": str(PACKETS),
         "results": _read_results(),
     }
+
+
+def _status_message(window: list[dict[str, float | int]]) -> str:
+    status = str(_visit["status"])
+    host = str(_visit["host"] or _visit["url"] or "the site")
+    if status == "idle":
+        if not PACKETS.exists():
+            return "No tshark capture yet. scripts/demo.sh writes var/live_packets.csv."
+        return "Trigger a visit. The guess uses only that visit's packets on port 9051."
+    if status == "running":
+        return f"Visiting {host}. {len(window)} packets so far."
+    if status == "error":
+        return f"Visit failed: {_visit['error']}"
+    if len(window) < MIN_PACKETS:
+        return f"Visit to {host} captured {len(window)} packets. Too few to score."
+    return f"Visit to {host}. {len(window)} packets."
 
 
 def _columns(packets: list[dict[str, float | int]]) -> tuple:

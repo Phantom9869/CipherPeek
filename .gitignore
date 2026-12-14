@@ -7,6 +7,7 @@ certs/*.key
 certs/*.tmp
 certs/.gen.lock
 var/*.csv
+var/*.log
 .mplconfig/
 *.egg-info/
 .coverage

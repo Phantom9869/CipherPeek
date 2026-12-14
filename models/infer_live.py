@@ -1,12 +1,15 @@
 """Score one trace with a model saved by ``models/train.py``.
 
-The dashboard calls ``classify_window``. The CLI prints the same top-k
-list for a CSV, optionally re-reading it once a second (``--watch``)
-so you can point it at ``var/live_trace.csv`` while you browse.
+Pass a tshark CSV (``ts,direction,length`` with ``frame.len``), the same
+series ``collector/capture.py`` writes and the forest was trained on.
+``var/live_packets.csv`` from ``collector/live_capture.py`` is that series.
+``var/live_trace.csv`` is the proxy frame log. Do not score it with a
+packet-trained model: the lengths are not the same quantity.
 
-Confidence is the forest's predicted class probability, which is the
-fraction of trees that voted for the class. It is not a calibrated
-probability and it is not a guarantee.
+``--since`` / ``--until`` keep one visit. The dashboard uses the same cut.
+
+Confidence is the fraction of trees that voted for the class. It is not
+a calibrated probability.
 """
 
 from __future__ import annotations
@@ -56,6 +59,26 @@ def classify_window(
     ]
 
 
+def rows_between(
+    ts: np.ndarray,
+    direction: np.ndarray,
+    length: np.ndarray,
+    t0: float | None,
+    t1: float | None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Keep packets with ``t0 <= ts <= t1``. A missing bound is open."""
+
+    ts = np.asarray(ts, dtype=np.float64)
+    direction = np.asarray(direction)
+    length = np.asarray(length)
+    mask = np.ones(ts.shape, dtype=bool)
+    if t0 is not None:
+        mask &= ts >= t0
+    if t1 is not None:
+        mask &= ts <= t1
+    return ts[mask], direction[mask], length[mask]
+
+
 def _window(
     ts: np.ndarray,
     direction: np.ndarray,
@@ -67,8 +90,16 @@ def _window(
     return ts, direction, length
 
 
-def score_file(bundle: dict, path: Path, window: int, k: int) -> list[dict[str, float | str]]:
+def score_file(
+    bundle: dict,
+    path: Path,
+    window: int,
+    k: int,
+    since: float | None = None,
+    until: float | None = None,
+) -> list[dict[str, float | str]]:
     ts, direction, length = load_trace(path)
+    ts, direction, length = rows_between(ts, direction, length, since, until)
     ts, direction, length = _window(ts, direction, length, window)
     return classify_window(bundle, ts, direction, length, k)
 
@@ -76,15 +107,18 @@ def score_file(bundle: dict, path: Path, window: int, k: int) -> list[dict[str, 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Classify a trace CSV")
     parser.add_argument("--model", default="models/artifacts/model.joblib")
-    parser.add_argument("--trace", required=True)
+    parser.add_argument("--trace", required=True, help="tshark CSV, e.g. var/live_packets.csv")
     parser.add_argument("--window", type=int, default=0, help="use only the last N packets")
+    parser.add_argument("--since", type=float, default=None, help="drop packets before this epoch")
+    parser.add_argument("--until", type=float, default=None, help="drop packets after this epoch")
     parser.add_argument("--k", type=int, default=3)
     parser.add_argument("--watch", action="store_true", help="re-read the CSV until interrupted")
     args = parser.parse_args()
     bundle = load_model(args.model)
     path = Path(args.trace)
     if not args.watch:
-        print(json.dumps(score_file(bundle, path, args.window, args.k), indent=2))
+        guesses = score_file(bundle, path, args.window, args.k, args.since, args.until)
+        print(json.dumps(guesses, indent=2))
         return
     last = -1
     try:
@@ -93,7 +127,7 @@ def main() -> None:
                 count = sum(1 for line in path.read_text().splitlines() if line and not line.startswith("ts"))
                 if count != last:
                     last = count
-                    guesses = score_file(bundle, path, args.window, args.k)
+                    guesses = score_file(bundle, path, args.window, args.k, args.since, args.until)
                     print(json.dumps({"packets": count, "top": guesses}), flush=True)
             time.sleep(1.0)
     except KeyboardInterrupt:

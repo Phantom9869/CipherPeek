@@ -12,7 +12,7 @@ A browser connects to `127.0.0.1:9050`. The client proxy opens one TLS connectio
 
 Both processes run `Defense.transform` on frames they are about to send. Mode 0 returns the frame unchanged. Your mode 1 and mode 2 replace that function. The dashboard talks to port 9052, which forwards a MODE control frame so the relay switches too. A stub mode is refused. The live mode stays where it was.
 
-The observer does not see frames. They see TCP packets on port 9051. `collector/capture.py` records those. `features/extract.py` turns one CSV into a vector. `models/train.py` fits a forest. The dashboard tails a separate file, `var/live_trace.csv`, which is frame sizes rather than packets, so the page works without capture permission. Keep those two datasets apart.
+The observer does not see frames. They see TCP packets on port 9051. `collector/capture.py` records one CSV per visit. `collector/live_capture.py` appends the same columns to `var/live_packets.csv` for the page. The dashboard scores only the packets from the visit you trigger, so two sites do not get mixed into one guess. `var/live_trace.csv` is still written: it is the proxy's frame sizes, for when you are debugging padding. It is a different series. Do not train on it.
 
 ## Reading order
 
@@ -32,17 +32,17 @@ Skim each module docstring, then the functions named below. The SOCKS and tshark
 
 7. `proxy/browser_proxy.py` (about 5 minutes). You need this only to see where a browser socket becomes a stream. HTTP absolute-form requests are rewritten to origin-form and forced to `Connection: close`, so one proxy connection is one origin response. HTTPS is CONNECT, and the bytes after the 200 are an opaque pipe (that pipe is the real site's TLS).
 
-8. `collector/capture.py` (about 6 minutes). `run` checks the proxy, sets the mode, then for each visit starts tshark, loads the page in a new Chromium context, and writes CSV + npz + meta. A new context is the empty cache. Read `PERMISSION_HELP` before your first failed capture. `--tunnel-port` must stay 9051.
+8. `collector/capture.py` and `collector/live_capture.py` (about 6 minutes). `run` is the overnight collector: 15 sites by 30 visits, and `visit_done` skips a CSV that already has packets. `--lab` refuses `lo` and writes `data/traces/lab`. `live_capture.py` is the same tshark fields, one growing file, which is what the page scores. `DEMO.md` is the presenter script. `--tunnel-port` must stay 9051.
 
 9. `features/extract.py` (about 5 minutes). `extract_features` is the whole vector. The names are the API. The comments name k-fingerprinting (Hayes and Danezis, USENIX Security 2016) and CUMUL (Panchenko et al., NDSS 2016). This is the same families, not a full reproduction of either paper. Add features here if you want them, then retrain. `infer_live.py` refuses a model whose feature list does not match.
 
 10. `eval/overhead.py` (about 3 minutes). Two functions, `bandwidth_overhead` and `time_overhead`. Ratios, not percentages. `overhead_from_traces` pairs one raw visit with one defended visit.
 
-11. `models/train.py` and `models/infer_live.py` (about 6 minutes). `load_dataset` uses the parent directory as the label. The saved forest is fit on every row so the live page has a model. The accuracy in `results/latest.json` is cross-validated, and small runs set `unreliable` to true. `classify_window` is what the dashboard calls.
+11. `models/train.py` and `models/infer_live.py` (about 6 minutes). `load_dataset` uses the parent directory as the label. The saved forest is fit on every row so the live page has a model. The accuracy in `results/latest.json` is cross-validated, and small runs set `unreliable` to true. `classify_window` scores a trace. `rows_between` is how a visit is cut out of the live CSV. Point both at tshark files, not the frame log.
 
 12. `eval/defense_aware.py` (about 4 minutes). Read the module docstring. That is the experiment. The function raises until you replace it.
 
-13. `dashboard/app.py` and `dashboard/static/index.html` (about 6 minutes). The page is one file of HTML, CSS, and JS. The server tails the frame log, scores it, and proxies `/api/mode` to port 9052. The strip is Chart.js when the CDN loads, and plain divs when it does not, so a lab network with no CDN still shows bars.
+13. `dashboard/app.py` and `dashboard/static/index.html` (about 6 minutes). The page tails `var/live_packets.csv`, scores the open visit, and proxies `/api/mode` to port 9052. `POST /api/visit` is the Visit button and `scripts/visit.sh`. The strip is Chart.js when the CDN loads, and plain divs when it does not.
 
 Tests in `tests/` are the executable version of the contracts: frames round-trip, a dummy is dropped, a local `http.server` page comes back through both the HTTP proxy and SOCKS, features match a hand-built trace, overhead matches the formulas, and a tiny synthetic training run separates two obvious classes.
 

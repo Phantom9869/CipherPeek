@@ -52,16 +52,30 @@ make client     # browser proxy, 127.0.0.1:9050, control on 9052
 make fetch      # curl http and https://example.com through the proxy
 ```
 
-Then:
+The live demo is one process group. Ctrl+C stops all of it. See [DEMO.md](DEMO.md).
+
+```bash
+bash scripts/demo.sh
+bash scripts/visit.sh example.com    # second terminal, or the Visit box on the page
+```
+
+A collection you can leave running, 15 sites by 30 visits, skips CSVs that already have packets:
 
 ```bash
 make test
-make collect VISITS=3 LIMIT=3
+make collect                 # overnight default. VISITS=3 LIMIT=2 for a smoke run
 make train
-make dashboard  # http://127.0.0.1:8080
 ```
 
-`make collect` does not flip the defense for you. It asks the control port to confirm the mode, then records whatever the proxy is doing. Stay on mode 0 until the stubs are implemented.
+`make collect` asks the control port to confirm the mode, then records whatever the proxy is doing. Stay on mode 0 until the stubs are implemented. The relay and the client must already be up (`make relay`, `make client`), unless you used `scripts/demo.sh`.
+
+Lab network: if the relay stays on `127.0.0.1`, keep capturing `lo` but write a separate directory (`--out data/traces/lab`) and train that directory. Packet sizes on loopback are not Ethernet sizes. If the client dials a relay on another address, capture the NIC that carries that flow, not the NIC that merely reaches the web:
+
+```bash
+python scripts/gen_certs.py --force --san IP:10.0.0.8
+make lab IFACE=eth0
+python -m models.train --traces data/traces/lab
+```
 
 ## Layout
 
@@ -74,21 +88,24 @@ make dashboard  # http://127.0.0.1:8080
 | `proxy/relay.py` | Exit side. Opens real TCP connections. |
 | `proxy/client.py` | Browser side, multiplexed streams, control port, frame log. |
 | `proxy/browser_proxy.py` | SOCKS5 CONNECT and HTTP proxy. |
-| `collector/capture.py` | Chromium via Playwright, tshark (scapy fallback), one CSV per visit. |
+| `collector/capture.py` | Chromium via Playwright, tshark, one CSV per visit. Resume and `--lab`. |
+| `collector/live_capture.py` | One growing tshark CSV for the live page. |
 | `features/extract.py` | k-FP / CUMUL-style vectors. |
 | `models/train.py` | Random forest, optional XGBoost, confusion matrix, `results/latest.json`. |
-| `models/infer_live.py` | Top-3 on a trace or on the live frame log. |
+| `models/infer_live.py` | Top-3 on a tshark CSV, including one visit window. |
 | `eval/overhead.py` | Bandwidth and time overhead. |
 | `eval/defense_aware.py` | Stub for the retrain-on-the-defense experiment. |
-| `dashboard/` | One dark page: guess, frame strip, mode toggle, results table. |
+| `dashboard/` | Guess, packet strip, visit box, mode toggle, results table. |
+| `scripts/demo.sh` | Relay, client, live capture, dashboard. Ctrl+C stops them. |
 
 ## Trace format
 
 CSV header: `ts,direction,length`.
 
 - `direction` is `+1` for client-proxy to relay, `-1` for relay to client-proxy.
-- Collector lengths are tshark `frame.len` (headers included, split at the MTU).
-- `var/live_trace.csv` is the proxy's frame log (sizes before TLS and TCP). The dashboard draws that file. Do not mix it into a training set that came from tshark.
+- Collector lengths, and the live page, are tshark `frame.len` (headers included).
+- `var/live_packets.csv` is that same series, written by `collector/live_capture.py`. The dashboard scores one visit out of it.
+- `var/live_trace.csv` is the proxy's frame log, for debugging padding. Do not train on it and do not score it with a packet model.
 
 Labels are the directory name: `data/traces/mode0/github.com/000.csv`.
 

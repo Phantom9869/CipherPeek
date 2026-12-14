@@ -5,8 +5,12 @@
 # you can generalize from. Some of them block headless Chromium; capture.py
 # logs that visit and moves on.
 #
-# example.com is useful as a tunnel smoke test (curl). It is a tiny page,
-# so leave it out of a training set or it becomes a trivially easy class.
+# example.com is useful as a tunnel smoke test (curl or the Visit button).
+# It is a tiny page, so leave it out of a training set or it becomes a
+# trivially easy class.
+#
+# The uncommented hosts are the default overnight run: 15 sites x 30 visits.
+# Lines below the "optional" marker stay out unless you uncomment them.
 
 en.wikipedia.org
 github.com
@@ -22,9 +26,11 @@ www.mozilla.org
 www.apple.com
 www.microsoft.com
 www.imdb.com
-www.cnn.com
 archive.org
-www.linkedin.com
-openai.com
-www.weather.gov
-developer.mozilla.org
+
+# optional extras. Uncomment to add them to the overnight run.
+# www.linkedin.com
+# openai.com
+# www.weather.gov
+# developer.mozilla.org
+# www.cnn.com
