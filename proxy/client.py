@@ -320,11 +320,37 @@ class Client:
         return stream_id
 
 
+async def _read_control_request(reader: asyncio.StreamReader) -> bytes:
+    """Read one HTTP request, including a body that arrives in a later packet."""
+
+    buf = bytearray()
+    while b"\r\n\r\n" not in buf:
+        chunk = await asyncio.wait_for(reader.read(65536), timeout=5)
+        if not chunk:
+            break
+        buf.extend(chunk)
+        if len(buf) > 65536:
+            break
+    head, sep, rest = bytes(buf).partition(b"\r\n\r\n")
+    if not sep:
+        return bytes(buf)
+    length = 0
+    for line in head.decode("iso-8859-1", errors="replace").split("\r\n")[1:]:
+        if line.lower().startswith("content-length:"):
+            length = int(line.split(":", 1)[1].strip() or "0")
+    while len(rest) < length:
+        chunk = await asyncio.wait_for(reader.read(65536), timeout=5)
+        if not chunk:
+            break
+        rest += chunk
+    return head + b"\r\n\r\n" + rest[:length]
+
+
 async def _control_client(client: Client, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
     """HTTP for ``GET /mode``, ``GET /health``, and ``POST /mode``."""
 
     try:
-        data = await asyncio.wait_for(reader.read(65536), timeout=5)
+        data = await _read_control_request(reader)
         status, payload = await _control_dispatch(client, data)
         body = json.dumps(payload).encode()
         reason = {

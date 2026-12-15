@@ -1,0 +1,11 @@
+{
+  "label": "www.reddit.com",
+  "url": "https://www.reddit.com/",
+  "mode": 0,
+  "visit": 16,
+  "backend": "tshark",
+  "iface": "lo",
+  "tunnel_port": 9051,
+  "n_packets": 67,
+  "lab": false
+}

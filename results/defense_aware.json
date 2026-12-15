@@ -1,50 +1,54 @@
 {
-  "note": "Retrained (defense-aware) accuracy on the traces named in dataset. unreliable means the set is too small to quote. Percentages in the game-plan PDF are hypotheses, not these numbers.",
+  "note": "Simulated on 450 loopback traces (15 sites x 30 visits). Mode 2 does not beat a retrained forest. Live 15x8 captures are in results/live.json. See RESULTS.md. PDF percentages are not these numbers.",
   "source": "simulated",
-  "dataset": "data/traces/mode0 (9 traces, simulated defenses, not a fresh capture)",
-  "updated": "2026-12-14T12:49:03.678180+00:00",
+  "dataset": "data/traces/mode0, 15 sites x 30 visits, loopback, defenses simulated",
+  "updated": "2026-12-15T23:32:51.417358+00:00",
   "modes": [
     {
       "mode": 0,
       "name": "passthrough",
-      "accuracy": 1.0,
-      "top3_accuracy": 1.0,
-      "macro_f1": 1.0,
-      "zero_shot_accuracy": 1.0,
+      "accuracy": 0.9933333333333333,
+      "top3_accuracy": 0.9933333333333333,
+      "macro_f1": 0.9933314809669352,
+      "zero_shot_accuracy": 0.9933333333333333,
       "bandwidth_overhead": 0.0,
       "time_overhead": 0.0,
-      "n_traces": 9,
-      "unreliable": true,
+      "n_traces": 450,
+      "unreliable": false,
       "source": "simulated",
-      "detail": "simulated. 3-fold retrained CV on 9 traces, 3 sites. Retrained accuracy 1.000. Zero-shot from the mode 0 model 1.000. Top-3 is uninformative with 3 or fewer sites. Too small to quote as a finding."
+      "detail": "simulated. 5-fold retrained CV on 450 traces, 15 sites. Retrained accuracy 0.993. Zero-shot from the mode 0 model 0.993.",
+      "link": "loopback"
     },
     {
       "mode": 1,
       "name": "naive_padding",
-      "accuracy": 1.0,
-      "top3_accuracy": 1.0,
-      "macro_f1": 1.0,
-      "zero_shot_accuracy": 1.0,
-      "bandwidth_overhead": 1.6815442755951575,
+      "accuracy": 0.9888888888888889,
+      "top3_accuracy": 0.9933333333333333,
+      "macro_f1": 0.9889234663949862,
+      "zero_shot_accuracy": 0.86,
+      "bandwidth_overhead": 0.709900267453803,
       "time_overhead": 0.0,
-      "n_traces": 9,
-      "unreliable": true,
+      "n_traces": 450,
+      "unreliable": false,
       "source": "simulated",
-      "detail": "simulated. 3-fold retrained CV on 9 traces, 3 sites. Retrained accuracy 1.000. Zero-shot from the mode 0 model 1.000. Top-3 is uninformative with 3 or fewer sites. Too small to quote as a finding."
+      "detail": "simulated. 5-fold retrained CV on 450 traces, 15 sites. Retrained accuracy 0.989. Zero-shot from the mode 0 model 0.860.",
+      "link": "loopback"
     },
     {
       "mode": 2,
       "name": "chameleon",
-      "accuracy": 1.0,
-      "top3_accuracy": 1.0,
-      "macro_f1": 1.0,
-      "zero_shot_accuracy": 1.0,
-      "bandwidth_overhead": 0.8509063124369449,
-      "time_overhead": 0.1250606163468071,
-      "n_traces": 9,
-      "unreliable": true,
+      "accuracy": 0.9866666666666667,
+      "top3_accuracy": 0.9933333333333333,
+      "macro_f1": 0.9866592530801258,
+      "zero_shot_accuracy": 0.6488888888888888,
+      "bandwidth_overhead": 0.3160570812606505,
+      "time_overhead": 0.019358589765703853,
+      "n_traces": 450,
+      "unreliable": false,
       "source": "simulated",
-      "detail": "simulated. 3-fold retrained CV on 9 traces, 3 sites. Retrained accuracy 1.000. Zero-shot from the mode 0 model 1.000. Top-3 is uninformative with 3 or fewer sites. Too small to quote as a finding."
+      "detail": "simulated. 5-fold retrained CV on 450 traces, 15 sites. Retrained accuracy 0.987. Zero-shot from the mode 0 model 0.649. Cut-off morphing on the same 450 visits: retrained 0.973, zero-shot 0.469, bandwidth overhead 0.79, time overhead 0.18.",
+      "link": "loopback"
     }
-  ]
+  ],
+  "link": "loopback"
 }

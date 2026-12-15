@@ -39,9 +39,9 @@ from proxy.defenses import ChameleonMorphing, bucket_size
 from proxy.framing import F_CONTROL, make_data, parse_control, wire_size
 
 _NOTE = (
-    "Retrained (defense-aware) accuracy on the traces named in dataset. "
-    "unreliable means the set is too small to quote. "
-    "Percentages in the game-plan PDF are hypotheses, not these numbers."
+    "Retrained (defense-aware) accuracy. unreliable means the set is too small to quote. "
+    "A loopback capture is not a NIC capture even when unreliable is false. "
+    "Percentages in the game-plan PDF are hypotheses, not these numbers. See RESULTS.md."
 )
 
 
@@ -122,16 +122,31 @@ def _simulate_chameleon(
         side = client if int(way) > 0 else relay
         if int(way) < 0:
             client.observe(-1)
-        payload = bytes(max(1, int(size) - 7))
-        produced = side.transform(make_data(1, payload))
-        for frame in produced:
-            if frame.ftype == F_CONTROL:
-                verb, args = parse_control(frame.body)
-                if verb == "TARGET" and args:
-                    relay.set_target(args[0])
-                continue
-            clock += frame.delay
-            rows.append((clock, int(way), wire_size(frame)))
+        # The live relay writes at most 16KB per frame. Loopback captures
+        # can be larger than a uint16, so replay in the same chunk size.
+        payload = bytes(max(1, min(int(size) - 7, 1_000_000)))
+        view = payload
+        while view:
+            piece, view = view[:16384], view[16384:]
+            produced = side.transform(make_data(1, piece))
+            for frame in produced:
+                if frame.ftype == F_CONTROL:
+                    verb, args = parse_control(frame.body)
+                    if verb == "TARGET" and args:
+                        relay.set_target(args[0])
+                    continue
+                clock += frame.delay
+                rows.append((clock, int(way), wire_size(frame)))
+    # Dummies that finish the template are sent after the real bytes.
+    for _ in range(40):
+        progressed = False
+        for side, way in ((client, 1), (relay, -1)):
+            for frame in side.idle_frames(0.0):
+                progressed = True
+                clock += 0.001
+                rows.append((clock, way, wire_size(frame)))
+        if not progressed:
+            break
     if not rows:
         return _simulate_padding(ts, direction, length, bucket=512, interval=0.0)
     return _columns(rows)

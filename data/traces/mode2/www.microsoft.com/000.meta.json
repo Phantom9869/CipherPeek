@@ -1,0 +1,11 @@
+{
+  "label": "www.microsoft.com",
+  "url": "https://www.microsoft.com/",
+  "mode": 2,
+  "visit": 0,
+  "backend": "tshark",
+  "iface": "lo",
+  "tunnel_port": 9051,
+  "n_packets": 17725,
+  "lab": false
+}

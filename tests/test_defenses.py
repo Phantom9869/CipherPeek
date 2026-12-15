@@ -82,10 +82,14 @@ def test_chameleon_reassembles_and_picks_a_shared_template():
     client.observe(-1)
     produced = client.transform(make_data(4, payload))
     assert client.target_id in {"t-a", "t-b"}
-    notice = [frame for frame in produced if frame.ftype == F_CONTROL]
-    assert notice and parse_control(notice[0].body)[0] == "TARGET"
-    relay.set_target(parse_control(notice[0].body)[1][0])
+    notices = [frame for frame in produced if frame.ftype == F_CONTROL]
+    assert notices
+    for frame in notices:
+        verb, args = parse_control(frame.body)
+        assert verb == "TARGET" and args
+        relay.set_target(args[0])
     assert relay.target_id == client.target_id
+    assert client.target_id in {"t-a", "t-b"}
     back = relay.transform(make_data(4, payload))
     assert b"".join(parse_data(frame) for frame in back if frame.ftype == F_DATA) == payload
     assert any(frame.ftype == F_DUMMY for frame in produced + back) or len(produced) > 2

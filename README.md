@@ -73,7 +73,7 @@ make train
 python -m eval.defense_aware --simulate data/traces/mode0
 ```
 
-That replays the defenses offline. The JSON says `simulated`. A live collection is `--live data/traces` after you have `mode0`, `mode1`, and `mode2` directories. Small runs stay marked unreliable.
+That replays the defenses offline. The JSON says `simulated`. A live collection is `--live data/traces` after you have `mode0`, `mode1`, and `mode2` directories. The 15-site numbers, and why mode 2 did not survive retraining, are in [RESULTS.md](RESULTS.md).
 
 Lab network: if the relay stays on `127.0.0.1`, keep capturing `lo` but write a separate directory (`--out data/traces/lab`) and train that directory. Packet sizes on loopback are not Ethernet sizes. If the client dials a relay on another address, capture the NIC that carries that flow, not the NIC that merely reaches the web:
 

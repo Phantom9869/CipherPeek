@@ -113,18 +113,23 @@ def check_proxy(control_port: int, mode: int) -> None:
     if not health.get("tunnel"):
         raise SystemExit("the client is up but the tunnel to the relay is not.")
     body = json.dumps({"mode": mode}).encode()
-    req = urllib.request.Request(
-        f"http://127.0.0.1:{control_port}/mode",
-        data=body,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=3) as resp:
-            json.load(resp)
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode(errors="replace")
-        raise SystemExit(f"proxy refused mode {mode}: {detail}") from exc
+    last_error = "no response"
+    for _ in range(5):
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{control_port}/mode",
+            data=body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=3) as resp:
+                json.load(resp)
+            return
+        except urllib.error.HTTPError as exc:
+            last_error = exc.read().decode(errors="replace")
+        except urllib.error.URLError as exc:
+            last_error = str(exc)
+    raise SystemExit(f"proxy refused mode {mode}: {last_error}")
 
 
 def tshark_command(iface: str, tunnel_port: int) -> list[str]:

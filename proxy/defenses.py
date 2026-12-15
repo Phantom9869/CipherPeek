@@ -162,11 +162,18 @@ class ChameleonMorphing(Defense):
     pad, split, or insert a dummy so the packets they send follow that
     template's packets in their own direction.
 
-    This is trace cut-off (paper Section IV-C, strategy ii), not full-trace
-    morphing: when the template runs out we pad to the bucket and stop,
-    instead of sending dummies until the template ends. Full-trace morphing
-    stalls real page loads. Algorithm 2's one-bit mutation is not
-    implemented; cut-off is the stand-in, and the study guide says so.
+    The live behavior is full-trace morphing with a cap (paper Section IV-C,
+    strategy i, bounded): the client picks a template from the first two
+    directions so the candidate set stays shared across sites, both ends
+    follow that template's packets in their own direction, and if real
+    bytes remain when the template ends the client picks another template,
+    at most three times. After that, leftover bytes are bucket-padded.
+    Dummies fill any template slots that had no real bytes. That tail is
+    what makes a short page look like the template instead of like itself.
+
+    An earlier cut-off version only reshaped packets while real bytes
+    lasted, so packet count still identified the site. READ_FIRST.md
+    records that comparison.
     """
 
     mode = 2
@@ -192,6 +199,8 @@ class ChameleonMorphing(Defense):
         self._plan: list[int] = []
         self._cursor = 0
         self._sync: bytes | None = None
+        self._reassign_left = 3
+        self.plan_cap = 48
         if templates is None:
             directory = Path(traces_dir or os.environ.get("CIPHERPEEK_TEMPLATES", "data/traces/mode0"))
             loaded = hilod_select(load_templates(directory))
@@ -207,7 +216,25 @@ class ChameleonMorphing(Defense):
             self._maybe_choose()
 
     def set_target(self, template_id: str) -> None:
+        # A later TARGET means the client started a new template for the
+        # bytes that did not fit in the previous one.
+        self.target_id = None
         self._arm(template_id)
+
+    def idle_frames(self, now: float) -> list[Frame]:
+        """Fill unused template slots with dummies so the trace can finish the template."""
+
+        del now
+        if not self._plan or self._cursor >= len(self._plan):
+            return []
+        frames: list[Frame] = []
+        for _ in range(8):
+            if self._cursor >= len(self._plan):
+                break
+            slot = self._plan[self._cursor]
+            frames.append(make_dummy(0, min(slot, self.bucket)))
+            self._cursor += 1
+        return frames
 
     def transform(self, frame: Frame) -> list[Frame]:
         if frame.ftype != F_DATA:
@@ -224,12 +251,12 @@ class ChameleonMorphing(Defense):
     def _maybe_choose(self) -> None:
         if self.target_id is not None or len(self.prefix) < 2:
             return
-        found = self.trie.match(self.prefix)
-        if not found:
-            found = _longest_hit(self.trie, self.prefix)
-        if not found:
+        # A long prefix collapses to one site's traces. The first two
+        # directions still match many sites, which is the shared-target case.
+        found = self.trie.match(self.prefix[:2])
+        if len(found) < 4:
             found = sorted(self.templates)
-        if len(found) > self.max_candidates and len(self.prefix) < 8:
+        if not found:
             return
         self._arm(self.rng.choice(found))
         if self.target_id is not None:
@@ -240,36 +267,41 @@ class ChameleonMorphing(Defense):
         if template is None or self.target_id is not None:
             return
         self.target_id = template_id
-        self._plan = [
+        raw = [
             length
             for direction, length in zip(template.directions, template.lengths)
             if direction == self.out_dir
         ]
+        self._plan = [min(1400, max(64, int(n))) for n in raw[: self.plan_cap]]
         self._cursor = 0
 
     def _shape(self, stream_id: int, data: bytes) -> list[Frame]:
-        if not self._plan:
+        if self.target_id is None:
             return NaivePadding(self.bucket, dummy_interval=0)._pad(stream_id, data)
         frames: list[Frame] = []
         view = data
         while view:
             if self._cursor >= len(self._plan):
+                if self._reassign_left > 0 and self.templates:
+                    self._reassign_left -= 1
+                    nxt = self.rng.choice(sorted(self.templates))
+                    self.target_id = None
+                    self._arm(nxt)
+                    if not self._plan:
+                        frames.extend(NaivePadding(self.bucket, dummy_interval=0)._pad(stream_id, view))
+                        break
+                    if self.role == "client" and self.target_id:
+                        frames.append(Frame(F_CONTROL, 0, control_body("TARGET", self.target_id)))
+                    continue
                 frames.extend(NaivePadding(self.bucket, dummy_interval=0)._pad(stream_id, view))
                 break
-            slot = max(8, self._plan[self._cursor])
+            slot = self._plan[self._cursor]
             piece_len = min(len(view), max(1, slot - 9))
             piece = view[:piece_len]
             view = view[piece_len :]
-            target = min(MAX_BODY, max(2 + len(piece), min(slot, MAX_BODY)))
+            target = min(MAX_BODY, max(2 + len(piece), slot))
             frames.append(make_data(stream_id, piece, pad_to=target))
             self._cursor += 1
-            # One dummy, at most, when the template still wants another
-            # packet in our direction and this call has no more real bytes.
-            if not view and self._cursor < len(self._plan):
-                dummy_body = min(self.bucket, max(4, self._plan[self._cursor]))
-                frames.append(make_dummy(stream_id, dummy_body))
-                frames[-1].delay = 0.002
-                self._cursor += 1
         return frames
 
 

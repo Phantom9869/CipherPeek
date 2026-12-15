@@ -1,0 +1,54 @@
+{
+  "note": "Live captures on loopback. Mode 0 is 15x30. Mode 1 and mode 2 are 15x8. See RESULTS.md. PDF percentages are not these numbers.",
+  "source": "live",
+  "dataset": "loopback: mode0 15x30, mode1 and mode2 15x8, proxy in that mode",
+  "updated": "2026-12-15T23:49:11.055195+00:00",
+  "modes": [
+    {
+      "mode": 0,
+      "name": "passthrough",
+      "accuracy": 0.9933333333333333,
+      "top3_accuracy": 0.9933333333333333,
+      "macro_f1": 0.9933314809669352,
+      "zero_shot_accuracy": 0.9933333333333333,
+      "bandwidth_overhead": 0.0,
+      "time_overhead": 0.0,
+      "n_traces": 450,
+      "unreliable": false,
+      "source": "live",
+      "detail": "live. 5-fold retrained CV on 450 traces, 15 sites. Retrained accuracy 0.993. Zero-shot from the mode 0 model 0.993.",
+      "link": "loopback"
+    },
+    {
+      "mode": 1,
+      "name": "naive_padding",
+      "accuracy": 1.0,
+      "top3_accuracy": 1.0,
+      "macro_f1": 1.0,
+      "zero_shot_accuracy": 0.6083333333333333,
+      "bandwidth_overhead": 1.0270738133769306,
+      "time_overhead": 1.611845186506868,
+      "n_traces": 120,
+      "unreliable": false,
+      "source": "live",
+      "detail": "live. 5-fold retrained CV on 120 traces, 15 sites. Retrained accuracy 1.000. Zero-shot from the mode 0 model 0.608.",
+      "link": "loopback"
+    },
+    {
+      "mode": 2,
+      "name": "chameleon",
+      "accuracy": 0.9833333333333333,
+      "top3_accuracy": 0.9916666666666667,
+      "macro_f1": 0.9832679738562092,
+      "zero_shot_accuracy": 0.6833333333333333,
+      "bandwidth_overhead": 0.3461056515632561,
+      "time_overhead": 0.22389169713704515,
+      "n_traces": 120,
+      "unreliable": false,
+      "source": "live",
+      "detail": "live. 5-fold retrained CV on 120 traces, 15 sites. Retrained accuracy 0.983. Zero-shot from the mode 0 model 0.683.",
+      "link": "loopback"
+    }
+  ],
+  "link": "loopback"
+}

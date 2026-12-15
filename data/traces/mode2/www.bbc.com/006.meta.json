@@ -1,0 +1,11 @@
+{
+  "label": "www.bbc.com",
+  "url": "https://www.bbc.com/",
+  "mode": 2,
+  "visit": 6,
+  "backend": "tshark",
+  "iface": "lo",
+  "tunnel_port": 9051,
+  "n_packets": 10980,
+  "lab": false
+}

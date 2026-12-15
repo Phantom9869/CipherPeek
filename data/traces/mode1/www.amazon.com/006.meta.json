@@ -1,0 +1,11 @@
+{
+  "label": "www.amazon.com",
+  "url": "https://www.amazon.com/",
+  "mode": 1,
+  "visit": 6,
+  "backend": "tshark",
+  "iface": "lo",
+  "tunnel_port": 9051,
+  "n_packets": 6073,
+  "lab": false
+}

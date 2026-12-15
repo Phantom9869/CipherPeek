@@ -1,0 +1,50 @@
+{
+  "note": "Retrained (defense-aware) accuracy on the traces named in dataset. unreliable means the set is too small to quote. Percentages in the game-plan PDF are hypotheses, not these numbers.",
+  "source": "simulated",
+  "dataset": "data/traces/mode0 (450 traces, simulated defenses, not a fresh capture)",
+  "updated": "2026-12-15T23:31:36.153336+00:00",
+  "modes": [
+    {
+      "mode": 0,
+      "name": "passthrough",
+      "accuracy": 0.9933333333333333,
+      "top3_accuracy": 0.9933333333333333,
+      "macro_f1": 0.9933314809669352,
+      "zero_shot_accuracy": 0.9933333333333333,
+      "bandwidth_overhead": 0.0,
+      "time_overhead": 0.0,
+      "n_traces": 450,
+      "unreliable": false,
+      "source": "simulated",
+      "detail": "simulated. 5-fold retrained CV on 450 traces, 15 sites. Retrained accuracy 0.993. Zero-shot from the mode 0 model 0.993."
+    },
+    {
+      "mode": 1,
+      "name": "naive_padding",
+      "accuracy": 0.9888888888888889,
+      "top3_accuracy": 0.9933333333333333,
+      "macro_f1": 0.9889234663949862,
+      "zero_shot_accuracy": 0.86,
+      "bandwidth_overhead": 0.709900267453803,
+      "time_overhead": 0.0,
+      "n_traces": 450,
+      "unreliable": false,
+      "source": "simulated",
+      "detail": "simulated. 5-fold retrained CV on 450 traces, 15 sites. Retrained accuracy 0.989. Zero-shot from the mode 0 model 0.860."
+    },
+    {
+      "mode": 2,
+      "name": "chameleon",
+      "accuracy": 0.9733333333333334,
+      "top3_accuracy": 0.9977777777777778,
+      "macro_f1": 0.9733521418333569,
+      "zero_shot_accuracy": 0.4688888888888889,
+      "bandwidth_overhead": 0.7861816946166938,
+      "time_overhead": 0.18047758649731405,
+      "n_traces": 450,
+      "unreliable": false,
+      "source": "simulated",
+      "detail": "simulated. 5-fold retrained CV on 450 traces, 15 sites. Retrained accuracy 0.973. Zero-shot from the mode 0 model 0.469."
+    }
+  ]
+}

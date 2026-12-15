@@ -1,0 +1,11 @@
+{
+  "label": "en.wikipedia.org",
+  "url": "https://en.wikipedia.org/",
+  "mode": 1,
+  "visit": 1,
+  "backend": "tshark",
+  "iface": "lo",
+  "tunnel_port": 9051,
+  "n_packets": 884,
+  "lab": false
+}

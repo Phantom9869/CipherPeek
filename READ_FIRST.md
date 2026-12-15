@@ -80,7 +80,7 @@ Offline: load mode-0 traces, score them with HiLoD (far from their own class, cl
 
 Online: the client appends each DATA direction it sends or receives (`observe`). From two directions onward, `match` returns the traces that still fit. If more than 10 remain, it waits, up to 8 directions, then picks one remaining id at random. Random is the many-to-many part. The same site can land on a different template next visit, and different sites can land on one template.
 
-The client sends `CONTROL TARGET <id>` on the tunnel. The relay's `set_target` keeps the template lengths whose direction is -1. The client keeps the +1 lengths. Each side only sends its own direction, so each side follows that subsequence: pad up to the template's next length, or split a large write across several slots (`_shape`). One dummy is inserted when the template still wants another packet in that direction and this write is finished. The delay on that dummy is 2 ms. When the template runs out, later bytes are bucket-padded and morphing stops. That is the paper's trace cut-off, not full-trace morphing, which would keep sending dummies after the page is done.
+The client sends `CONTROL TARGET <id>` on the tunnel. The relay's `set_target` keeps the template lengths whose direction is -1. The client keeps the +1 lengths. Each side follows that subsequence: pad or split real bytes into the next slot (`_shape`). Slots are capped at 48 packets and clamped to 64–1400 bytes. If real bytes remain when the template ends, the client picks another template, at most three times, and sends a new `TARGET`. After that, leftover bytes are bucket-padded so the page still finishes. `idle_frames` fills unused slots with dummies, which is the tail of full-trace morphing. The first version of this class stopped at the end of the real bytes (trace cut-off). That left packet count intact, so a retrained forest still scored 97.3% on the 450-trace set. The reassignment and the dummy tail are the change. They lowered bandwidth overhead and did not lower retrained accuracy. The numbers are in RESULTS.md.
 
 `parse_data` on each DATA frame, written in order, is the reassembly. DUMMY frames are dropped in `Tunnel.recv_loop` and never touch the socket.
 
@@ -89,7 +89,7 @@ The client sends `CONTROL TARGET <id>` on the tunnel. The relay's `set_target` k
 - HiLoD uses packet count, mean size, burst count, mean burst length, and eight signed sizes. The paper also uses inter-packet-time quartiles and short/long burst shares. The short vector is the same kind of signal and stays readable. With fewer than four traces the score has no real neighbors, so every trace is kept.
 - If the exact prefix misses, the code shortens it until `match` hits. The paper's Appendix C uses a z-score and an L2 embedding for that case.
 - The paper synchronizes the chosen template with a run of dummy packets, because a Tor pluggable transport has no side channel. This tunnel already has CONTROL frames inside TLS. The observer sees a packet and cannot read the verb. Dummy-count sync races with real traffic on a multiplexed link, so the code sends `TARGET` instead.
-- The paper's Algorithm 2 flips one direction bit in the template so real packets do not have to sit in a buffer. This code does not flip directions. Cut-off plus a 2 ms dummy is the substitute, so a page load finishes.
+- The paper's Algorithm 2 flips one direction bit in the template so real packets do not have to sit in a buffer. This code does not flip directions. It reassigns to a new template at most three times, then bucket-pads.
 - Each endpoint morphs only the template packets in its own direction. The paper shapes the combined sequence. We cannot emit the peer's direction.
 - No open-world class, no defense-aware autoencoder, no Tor cells.
 
@@ -112,6 +112,31 @@ How do the two ends pick the same template? The client picks from the trie and s
 Is the overhead practical? Read the bandwidth and time columns and the `n_traces` next to them. If the flag says unreliable, say the sample is too small and what you would collect on the lab network.
 
 Why would Barracuda care? Most enterprise traffic is encrypted. Metadata still leaks which site a session was. The product story is what an on-path observer can learn, and what it costs to reduce that.
+
+### What the 15-site run showed
+
+Closed world, loopback, not a lab NIC. Mode 0 is 15 sites × 30 visits (450 traces). Total bytes alone, with no other feature, score 98.0% under the same 5-fold split. The sites span about 0.03 MB (imdb) to 18 MB (amazon). A defense that still delivers the page cannot hide that gap unless it pads the small sites up to the large ones.
+
+Padding every trace up to 2 MB and giving them a fixed direction pattern dropped retrained accuracy to 66.9%, but the mean bandwidth overhead was 8.1 because the small sites grew by orders of magnitude. That is not a sensible overhead. Within the overhead of the defenses below, retrained accuracy stays about 97–99%.
+
+Simulated on all 450 visits, defenses applied offline:
+
+| Mode | Retrained | Zero-shot | Bandwidth overhead | Time overhead |
+| --- | --- | --- | --- | --- |
+| 0 | 0.993 | 0.993 | 0 | 0 |
+| 1 buckets | 0.989 | 0.860 | 0.71 | 0 |
+| 2 cut-off (first version) | 0.973 | 0.469 | 0.79 | 0.18 |
+| 2 full-trace (current) | 0.987 | 0.649 | 0.32 | 0.02 |
+
+Live captures through the proxy, mode 1 and mode 2 at 15 × 8 visits (120 traces each), mode 0 the 450 above. Time overhead is higher live because the capture includes the dummy tail in wall-clock time. Simulated mode 1 places those dummies inside the original timeline, so its time overhead is 0.
+
+| Mode | Retrained | Zero-shot | Bandwidth overhead | Time overhead | Traces |
+| --- | --- | --- | --- | --- | --- |
+| 0 live | 0.993 | 0.993 | 0 | 0 | 450 |
+| 1 live | 1.000 | 0.608 | 1.03 | 1.61 | 120 |
+| 2 live | 0.983 | 0.683 | 0.35 | 0.22 | 120 |
+
+Zero-shot falls and retraining brings it back. That is the result. It is not the PDF's hypothesis that mode 2 stays low after retraining. Do not put the PDF's percentages on a slide.
 
 ### Before the lab
 

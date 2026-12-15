@@ -1,0 +1,11 @@
+{
+  "label": "www.mozilla.org",
+  "url": "https://www.mozilla.org/",
+  "mode": 0,
+  "visit": 25,
+  "backend": "tshark",
+  "iface": "lo",
+  "tunnel_port": 9051,
+  "n_packets": 354,
+  "lab": false
+}

@@ -1,0 +1,11 @@
+{
+  "label": "www.theguardian.com",
+  "url": "https://www.theguardian.com/",
+  "mode": 2,
+  "visit": 5,
+  "backend": "tshark",
+  "iface": "lo",
+  "tunnel_port": 9051,
+  "n_packets": 14829,
+  "lab": false
+}
