@@ -1,0 +1,12 @@
+{
+  "label": "www.bbc.com",
+  "url": "https://www.bbc.com/",
+  "round": 1,
+  "iface": "veth-host",
+  "client_ip": "10.88.0.1",
+  "snaplen": 96,
+  "n_packets": 1442,
+  "max_length": 1514,
+  "bytes": 1232693,
+  "capture": "veth tcp port 9051, direction from client IP, frame.len"
+}

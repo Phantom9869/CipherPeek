@@ -1,0 +1,12 @@
+{
+  "label": "stackoverflow.com",
+  "url": "https://stackoverflow.com/",
+  "round": 3,
+  "iface": "veth-host",
+  "client_ip": "10.88.0.1",
+  "snaplen": 96,
+  "n_packets": 435,
+  "max_length": 1514,
+  "bytes": 495244,
+  "capture": "veth tcp port 9051, direction from client IP, frame.len"
+}

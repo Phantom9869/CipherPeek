@@ -1,0 +1,305 @@
+{
+  "dataset": {
+    "n_traces": 75,
+    "n_rounds": 5,
+    "n_sites": 15,
+    "rounds": [
+      "round00",
+      "round01",
+      "round02",
+      "round03",
+      "round04"
+    ],
+    "sites": [
+      "archive.org",
+      "en.wikipedia.org",
+      "github.com",
+      "news.ycombinator.com",
+      "stackoverflow.com",
+      "www.amazon.com",
+      "www.apple.com",
+      "www.bbc.com",
+      "www.cloudflare.com",
+      "www.imdb.com",
+      "www.microsoft.com",
+      "www.mozilla.org",
+      "www.nytimes.com",
+      "www.reddit.com",
+      "www.theguardian.com"
+    ]
+  },
+  "dropped_inconsistent_traces": 0,
+  "fixed_forest": {
+    "accuracy": 0.9733333333333334,
+    "per_round": [
+      {
+        "round": "round00",
+        "n_test": 15,
+        "accuracy": 1.0
+      },
+      {
+        "round": "round01",
+        "n_test": 15,
+        "accuracy": 1.0
+      },
+      {
+        "round": "round02",
+        "n_test": 15,
+        "accuracy": 0.9333333333333333
+      },
+      {
+        "round": "round03",
+        "n_test": 15,
+        "accuracy": 1.0
+      },
+      {
+        "round": "round04",
+        "n_test": 15,
+        "accuracy": 0.9333333333333333
+      }
+    ],
+    "n_rounds": 5
+  },
+  "searched_forest": {
+    "accuracy": 0.9333333333333332,
+    "per_round": [
+      {
+        "round": "round00",
+        "n_test": 15,
+        "accuracy": 0.9333333333333333,
+        "params": {
+          "max_depth": 6,
+          "min_samples_leaf": 2
+        },
+        "inner_accuracy": 0.9166666666666666
+      },
+      {
+        "round": "round01",
+        "n_test": 15,
+        "accuracy": 1.0,
+        "params": {
+          "max_depth": 12,
+          "min_samples_leaf": 1
+        },
+        "inner_accuracy": 0.95
+      },
+      {
+        "round": "round02",
+        "n_test": 15,
+        "accuracy": 0.8666666666666667,
+        "params": {
+          "max_depth": 6,
+          "min_samples_leaf": 1
+        },
+        "inner_accuracy": 0.9333333333333333
+      },
+      {
+        "round": "round03",
+        "n_test": 15,
+        "accuracy": 1.0,
+        "params": {
+          "max_depth": 12,
+          "min_samples_leaf": 1
+        },
+        "inner_accuracy": 0.9666666666666668
+      },
+      {
+        "round": "round04",
+        "n_test": 15,
+        "accuracy": 0.8666666666666667,
+        "params": {
+          "max_depth": 12,
+          "min_samples_leaf": 2
+        },
+        "inner_accuracy": 0.95
+      }
+    ]
+  },
+  "shuffled_label_fixed_forest": {
+    "accuracy": 0.026666666666666665,
+    "per_round": [
+      {
+        "round": "round00",
+        "n_test": 15,
+        "accuracy": 0.06666666666666667
+      },
+      {
+        "round": "round01",
+        "n_test": 15,
+        "accuracy": 0.0
+      },
+      {
+        "round": "round02",
+        "n_test": 15,
+        "accuracy": 0.06666666666666667
+      },
+      {
+        "round": "round03",
+        "n_test": 15,
+        "accuracy": 0.0
+      },
+      {
+        "round": "round04",
+        "n_test": 15,
+        "accuracy": 0.0
+      }
+    ],
+    "n_rounds": 5,
+    "chance": 0.06666666666666667,
+    "n_sites": 15
+  },
+  "bytes_only_fixed_forest": {
+    "accuracy": 0.6533333333333332,
+    "per_round": [
+      {
+        "round": "round00",
+        "n_test": 15,
+        "accuracy": 0.6
+      },
+      {
+        "round": "round01",
+        "n_test": 15,
+        "accuracy": 0.6666666666666666
+      },
+      {
+        "round": "round02",
+        "n_test": 15,
+        "accuracy": 0.6666666666666666
+      },
+      {
+        "round": "round03",
+        "n_test": 15,
+        "accuracy": 0.6666666666666666
+      },
+      {
+        "round": "round04",
+        "n_test": 15,
+        "accuracy": 0.6666666666666666
+      }
+    ],
+    "n_rounds": 5
+  },
+  "xgboost_fixed": {
+    "accuracy": 0.8400000000000001,
+    "per_round": [
+      {
+        "round": "round00",
+        "n_test": 15,
+        "accuracy": 0.8
+      },
+      {
+        "round": "round01",
+        "n_test": 15,
+        "accuracy": 1.0
+      },
+      {
+        "round": "round02",
+        "n_test": 15,
+        "accuracy": 0.8666666666666667
+      },
+      {
+        "round": "round03",
+        "n_test": 15,
+        "accuracy": 0.8
+      },
+      {
+        "round": "round04",
+        "n_test": 15,
+        "accuracy": 0.7333333333333333
+      }
+    ],
+    "n_estimators": 100,
+    "max_depth": 4
+  },
+  "defense_mode1": {
+    "mode": 1,
+    "retrained_accuracy": 0.9600000000000002,
+    "zero_shot_accuracy": 0.26666666666666666,
+    "bandwidth_overhead": 1.770117792127065,
+    "time_overhead": 0.0,
+    "per_round": [
+      {
+        "round": "round00",
+        "retrained_accuracy": 1.0,
+        "zero_shot_accuracy": 0.13333333333333333,
+        "bandwidth_overhead": 1.7669233493498675,
+        "time_overhead": 0.0
+      },
+      {
+        "round": "round01",
+        "retrained_accuracy": 1.0,
+        "zero_shot_accuracy": 0.26666666666666666,
+        "bandwidth_overhead": 1.770021842146216,
+        "time_overhead": 0.0
+      },
+      {
+        "round": "round02",
+        "retrained_accuracy": 0.9333333333333333,
+        "zero_shot_accuracy": 0.3333333333333333,
+        "bandwidth_overhead": 1.7639481194666589,
+        "time_overhead": 0.0
+      },
+      {
+        "round": "round03",
+        "retrained_accuracy": 1.0,
+        "zero_shot_accuracy": 0.26666666666666666,
+        "bandwidth_overhead": 1.7724082564182406,
+        "time_overhead": 0.0
+      },
+      {
+        "round": "round04",
+        "retrained_accuracy": 0.8666666666666667,
+        "zero_shot_accuracy": 0.3333333333333333,
+        "bandwidth_overhead": 1.777287393254344,
+        "time_overhead": 0.0
+      }
+    ],
+    "simulated": true
+  },
+  "defense_mode2": {
+    "mode": 2,
+    "retrained_accuracy": 0.9066666666666666,
+    "zero_shot_accuracy": 0.4,
+    "bandwidth_overhead": 0.4651552277388119,
+    "time_overhead": 0.004780093462063477,
+    "per_round": [
+      {
+        "round": "round00",
+        "retrained_accuracy": 1.0,
+        "zero_shot_accuracy": 0.4,
+        "bandwidth_overhead": 0.4825717195952882,
+        "time_overhead": 0.005225818813956249
+      },
+      {
+        "round": "round01",
+        "retrained_accuracy": 0.9333333333333333,
+        "zero_shot_accuracy": 0.4666666666666667,
+        "bandwidth_overhead": 0.4496606259485152,
+        "time_overhead": 0.0029042310902672435
+      },
+      {
+        "round": "round02",
+        "retrained_accuracy": 0.9333333333333333,
+        "zero_shot_accuracy": 0.4666666666666667,
+        "bandwidth_overhead": 0.4506281210571818,
+        "time_overhead": 0.0035289157293229927
+      },
+      {
+        "round": "round03",
+        "retrained_accuracy": 0.9333333333333333,
+        "zero_shot_accuracy": 0.4,
+        "bandwidth_overhead": 0.4734446242282807,
+        "time_overhead": 0.007969427052183096
+      },
+      {
+        "round": "round04",
+        "retrained_accuracy": 0.7333333333333333,
+        "zero_shot_accuracy": 0.26666666666666666,
+        "bandwidth_overhead": 0.46947104786479393,
+        "time_overhead": 0.004272074624587805
+      }
+    ],
+    "simulated": true
+  },
+  "note": "Leave-one-round-out. Inner hyperparameter search never sees the held-out round. No feature scaling. A small round count is a preliminary number, not a finding."
+}

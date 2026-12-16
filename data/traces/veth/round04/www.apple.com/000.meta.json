@@ -1,0 +1,12 @@
+{
+  "label": "www.apple.com",
+  "url": "https://www.apple.com/",
+  "round": 4,
+  "iface": "veth-host",
+  "client_ip": "10.88.0.1",
+  "snaplen": 96,
+  "n_packets": 1431,
+  "max_length": 1514,
+  "bytes": 1598983,
+  "capture": "veth tcp port 9051, direction from client IP, frame.len"
+}
