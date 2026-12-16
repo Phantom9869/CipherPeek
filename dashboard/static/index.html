@@ -25,6 +25,7 @@
       line-height: 1.4;
     }
     header, main, section { padding-left: 24px; padding-right: 24px; }
+    section { overflow-x: auto; }
     header {
       display: flex;
       flex-wrap: wrap;
@@ -147,6 +148,7 @@
       <h2 id="pred-heading">Predicted site</h2>
       <p id="guess" class="guess">—</p>
       <p id="conf" class="conf">no score yet</p>
+      <p id="score-note" class="conf"></p>
       <div class="meter" id="meter"><span id="meter-bar"></span></div>
       <ol id="top3"></ol>
     </section>
@@ -163,7 +165,8 @@
       <thead>
         <tr>
           <th scope="col">Mode</th>
-          <th scope="col">Accuracy</th>
+          <th scope="col">Retrained</th>
+          <th scope="col">Zero-shot</th>
           <th scope="col">Top-3</th>
           <th scope="col">Bandwidth overhead</th>
           <th scope="col">Time overhead</th>
@@ -174,11 +177,12 @@
     </table>
   </section>
   <footer>
-    Closed-world demo. Null cells in the table were not measured. Mode 1 and mode 2 stay unimplemented until the stubs in proxy/defenses.py are filled in.
+    Closed-world loopback demo. The live guess is the mode-0 model on this visit (zero-shot when a defense is on). Retrained is an attacker who trains on that defense. Mode 2 lowers zero-shot accuracy and does not hold after retraining. PDF percentages are not these numbers. Null cells were not measured.
   </footer>
   <script>
     const guessEl = document.getElementById("guess");
     const confEl = document.getElementById("conf");
+    const scoreNote = document.getElementById("score-note");
     const meterBar = document.getElementById("meter-bar");
     const top3 = document.getElementById("top3");
     const tunnel = document.getElementById("tunnel");
@@ -283,6 +287,7 @@
         const cells = [
           row.mode + " " + (row.name || ""),
           pct(row.accuracy),
+          pct(row.zero_shot_accuracy),
           pct(row.top3_accuracy),
           pct(row.bandwidth_overhead),
           pct(row.time_overhead),
@@ -309,6 +314,7 @@
         visitStatus.textContent = msg.message || "";
         visitBtn.disabled = msg.visit.status === "running";
       }
+      scoreNote.textContent = msg.score_note || "";
       renderPrediction(msg.prediction, msg.message);
       renderPackets(msg.packets || []);
       renderTable(msg.results || {});

@@ -16,6 +16,7 @@ from __future__ import annotations
 import inspect
 import os
 import random
+import threading
 from pathlib import Path
 
 from proxy.candidates import Template, hilod_select, load_templates
@@ -202,9 +203,7 @@ class ChameleonMorphing(Defense):
         self._reassign_left = 3
         self.plan_cap = 48
         if templates is None:
-            directory = Path(traces_dir or os.environ.get("CIPHERPEEK_TEMPLATES", "data/traces/mode0"))
-            loaded = hilod_select(load_templates(directory))
-            templates = loaded or _fallback_templates()
+            templates = template_pool(traces_dir)
         self.templates = {item.id: item for item in templates}
         self.trie = RadixTrie()
         for item in templates:
@@ -315,6 +314,38 @@ def _longest_hit(trie: RadixTrie, prefix: list[int]) -> list[str]:
         if found:
             return found
     return []
+
+
+_POOL_LOCK = threading.Lock()
+_POOL: dict[str, list[Template]] = {}
+
+
+def template_pool(traces_dir: str | None = None) -> list[Template]:
+    """HiLoD pool for mode 2, loaded once per directory.
+
+    The first mode switch otherwise re-reads every training CSV on the
+    control-port thread. The dashboard used to time out while that ran.
+    """
+
+    directory = traces_dir or os.environ.get("CIPHERPEEK_TEMPLATES", "data/traces/mode0")
+    key = str(Path(directory).resolve()) if Path(directory).exists() else str(directory)
+    with _POOL_LOCK:
+        cached = _POOL.get(key)
+        if cached is not None:
+            return list(cached)
+        try:
+            loaded = hilod_select(load_templates(Path(directory)))
+        except OSError:
+            loaded = []
+        chosen = loaded or _fallback_templates()
+        _POOL[key] = chosen
+        return list(chosen)
+
+
+def warm_template_pool() -> None:
+    """Load the default pool. Safe to call from a daemon thread at startup."""
+
+    template_pool()
 
 
 def _fallback_templates() -> list[Template]:

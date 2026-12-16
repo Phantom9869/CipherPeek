@@ -73,14 +73,24 @@ async def api_results() -> JSONResponse:
 
 @app.post("/api/mode")
 async def api_mode(body: ModeIn) -> JSONResponse:
-    status, payload = await _control("POST", "/mode", {"mode": body.mode})
+    # Mode 2's first use loads the template pool. Give it longer than a health check.
+    status, payload = await _control(
+        "POST", "/mode", {"mode": body.mode}, connect_timeout=2.0, read_timeout=20.0
+    )
     return JSONResponse(payload, status_code=status)
 
 
 @app.get("/api/visit")
 async def api_visit_status() -> JSONResponse:
     snap = await snapshot()
-    return JSONResponse({"visit": snap["visit"], "prediction": snap["prediction"], "message": snap["message"]})
+    return JSONResponse(
+        {
+            "visit": snap["visit"],
+            "prediction": snap["prediction"],
+            "message": snap["message"],
+            "score_note": snap["score_note"],
+        }
+    )
 
 
 @app.post("/api/visit")
@@ -146,6 +156,8 @@ async def snapshot() -> dict[str, object]:
         shown = recent[-80:]
     prediction: dict[str, object] | None = None
     message = _status_message(window)
+    mode_num = mode_body.get("mode") if mode_status == 200 and isinstance(mode_body, dict) else None
+    results = _read_results()
     if len(window) >= MIN_PACKETS:
         bundle = _cached_model()
         if bundle is None:
@@ -161,6 +173,7 @@ async def snapshot() -> dict[str, object]:
         "packets": shown,
         "prediction": prediction,
         "message": message,
+        "score_note": _score_note(mode_num, results),
         "visit": {
             "status": _visit["status"],
             "url": _visit["url"],
@@ -169,8 +182,25 @@ async def snapshot() -> dict[str, object]:
             "error": _visit["error"],
         },
         "capture": str(PACKETS),
-        "results": _read_results(),
+        "results": results,
     }
+
+
+def _score_note(mode_num: object, results: dict) -> str:
+    """The live guess is always the mode-0 model. Say so when a defense is on."""
+
+    if mode_num not in (1, 2):
+        return ""
+    zero_shot = None
+    for row in results.get("modes") or []:
+        if row.get("mode") == mode_num and isinstance(row.get("zero_shot_accuracy"), (int, float)):
+            zero_shot = float(row["zero_shot_accuracy"])
+    measured = f" On the measured set, mode {mode_num} zero-shot accuracy is {zero_shot:.3f}." if zero_shot is not None else ""
+    return (
+        "Zero-shot: this is the mode-0 model scoring defended packets, not a retrained attacker."
+        + measured
+        + " One visit can still be right. The Retrained column is the attacker who trains on the defense."
+    )
 
 
 def _status_message(window: list[dict[str, float | int]]) -> str:
@@ -242,14 +272,20 @@ def _read_results() -> dict:
         return {"note": "results/latest.json is not valid JSON.", "modes": []}
 
 
-async def _control(method: str, path: str, payload: dict | None) -> tuple[int, dict]:
+async def _control(
+    method: str,
+    path: str,
+    payload: dict | None,
+    connect_timeout: float = 0.4,
+    read_timeout: float = 0.8,
+) -> tuple[int, dict]:
     """Speak the proxy's tiny HTTP control port. Short timeouts, so a down proxy just shows offline."""
 
     host, _, port_text = CONTROL.rpartition(":")
     try:
         reader, writer = await asyncio.wait_for(
             asyncio.open_connection(host, int(port_text)),
-            timeout=0.4,
+            timeout=connect_timeout,
         )
     except (OSError, asyncio.TimeoutError, ValueError):
         return 503, {"error": "proxy control port is not up"}
@@ -261,7 +297,7 @@ async def _control(method: str, path: str, payload: dict | None) -> tuple[int, d
         head += "\r\n"
         writer.write(head.encode() + body)
         await writer.drain()
-        raw = await asyncio.wait_for(reader.read(65536), timeout=0.8)
+        raw = await asyncio.wait_for(reader.read(65536), timeout=read_timeout)
     except (OSError, asyncio.TimeoutError):
         return 504, {"error": "proxy control port timed out"}
     finally:

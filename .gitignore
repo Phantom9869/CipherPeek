@@ -8,6 +8,8 @@ certs/*.tmp
 certs/.gen.lock
 var/*.csv
 var/*.log
+var/*.env
+var/*.meta.json
 .mplconfig/
 *.egg-info/
 .coverage

@@ -59,4 +59,6 @@ A separate probe, not shipped as the defense: total bytes alone score 0.980. Qua
 
 ## How to read this at the expo
 
+The spoken order is [PRESENTING.md](PRESENTING.md). The live page's guess is the mode-0 model (zero-shot when a defense is on). The Retrained column is the defense-aware number.
+
 Mode 0 on this set is a real leak: a retrained forest is about 99% accurate, and so is a model that sees only total bytes. Mode 1 and mode 2 both drop the zero-shot number and do not survive retraining, at overheads of roughly 0.3 to 1.0 in bandwidth. Say that the sample is closed-world, collected on loopback, and that a NIC capture is future work. Do not claim that Chameleon held against a retrained attacker. That is not what this run measured.

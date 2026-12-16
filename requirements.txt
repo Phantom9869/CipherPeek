@@ -10,5 +10,9 @@ pytest>=7.4
 
 # Optional. models/train.py uses it when the import succeeds.
 # xgboost>=2.0
-# Optional packet-capture fallback if tshark is unavailable.
+# Hotspot ingest decodes Ethernet headers when tshark is absent.
+# On-wire length still comes from the pcap/pcapng header, not from
+# dpkt's captured-byte iterator (a snaplen of 96 must not become the length).
+dpkt>=1.9.8
+# Optional live-capture fallback if tshark is unavailable.
 # scapy>=2.5

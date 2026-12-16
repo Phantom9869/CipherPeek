@@ -17,6 +17,7 @@ import asyncio
 import logging
 import socket
 import ssl
+import threading
 from pathlib import Path
 
 from proxy.certs import ensure_certs
@@ -157,7 +158,7 @@ async def handle_tunnel(
     async def switch_mode(args: list[str]) -> None:
         try:
             mode = int(args[0])
-            new_defense = require_implemented(mode, role=tunnel.defense.role)
+            new_defense = await asyncio.to_thread(require_implemented, mode, tunnel.defense.role)
         except (ValueError, IndexError, NotImplementedError) as exc:
             await tunnel.send(Frame(F_CONTROL, 0, control_body("MODE_FAIL", str(exc))))
             return
@@ -216,8 +217,18 @@ def _parse_hostport(value: str) -> tuple[str, int]:
     return host, int(port_text)
 
 
+def _warm_templates() -> None:
+    from proxy.defenses import warm_template_pool
+
+    try:
+        warm_template_pool()
+    except Exception:
+        log.exception("template pool failed to load")
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    threading.Thread(target=_warm_templates, name="template-pool", daemon=True).start()
     parser = argparse.ArgumentParser(description="CipherPeek exit relay")
     parser.add_argument("--listen", default="127.0.0.1:9051", help="TLS tunnel address")
     parser.add_argument("--cert-dir", default="certs", help="where relay.crt and relay.key live")

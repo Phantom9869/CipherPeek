@@ -1,1 +1,1 @@
-"""Trace collection: browser through the proxy, packet capture on the tunnel."""
+"""Trace collection: tunnel captures, and hotspot pcap/pcapng ingest."""
