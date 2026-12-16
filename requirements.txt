@@ -1,5 +1,7 @@
 numpy>=1.24
-scikit-learn>=1.3
+# Upper bound: the committed model.joblib is a 1.7 pickle. 1.8+ does not
+# install on Python 3.10, and a 1.8/1.10 pickle does not load on 1.7.
+scikit-learn>=1.3,<1.8
 matplotlib>=3.7
 joblib>=1.3
 fastapi>=0.110
