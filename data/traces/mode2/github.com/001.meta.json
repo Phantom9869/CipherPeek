@@ -1,0 +1,11 @@
+{
+  "label": "github.com",
+  "url": "https://github.com/",
+  "mode": 2,
+  "visit": 1,
+  "backend": "tshark",
+  "iface": "lo",
+  "tunnel_port": 9051,
+  "n_packets": 8310,
+  "lab": false
+}

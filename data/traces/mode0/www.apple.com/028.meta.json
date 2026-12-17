@@ -1,0 +1,11 @@
+{
+  "label": "www.apple.com",
+  "url": "https://www.apple.com/",
+  "mode": 0,
+  "visit": 28,
+  "backend": "tshark",
+  "iface": "lo",
+  "tunnel_port": 9051,
+  "n_packets": 334,
+  "lab": false
+}

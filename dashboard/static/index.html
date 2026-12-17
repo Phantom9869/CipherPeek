@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CipherPeek</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #101418;
+      --ink: #e6edf3;
+      --muted: #93a1af;
+      --line: #2c3640;
+      --out: #d9974c;
+      --in: #2f9e8f;
+      --bad: #d4655a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Segoe UI", "Liberation Sans", sans-serif;
+      font-size: 16px;
+      line-height: 1.4;
+    }
+    header, main, section { padding-left: 24px; padding-right: 24px; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-top: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    h1 { font-size: 20px; font-weight: 600; margin: 0; letter-spacing: 0; }
+    h2 { font-size: 13px; font-weight: 600; margin: 0 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .status { color: var(--muted); font-variant-numeric: tabular-nums; }
+    .status.up { color: var(--in); }
+    .status.down { color: var(--bad); }
+    .modes { display: flex; gap: 8px; flex-wrap: wrap; }
+    form.visit { display: flex; gap: 8px; align-items: center; margin: 0 0 16px; }
+    form.visit input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      padding: 8px 10px;
+      font: inherit;
+    }
+    form.visit input:focus-visible,
+    form.visit button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+    #visit-status { color: var(--muted); min-height: 1.4em; margin: 0 0 12px; }
+    button {
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      padding: 8px 12px;
+      font: inherit;
+      cursor: pointer;
+    }
+    button[aria-pressed="true"] { background: var(--out); color: #1a1208; border-color: var(--out); }
+    button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+    main {
+      display: grid;
+      grid-template-columns: minmax(280px, 420px) 1fr;
+      gap: 28px;
+      padding-top: 24px;
+      padding-bottom: 8px;
+    }
+    @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+    .guess {
+      font-family: "Cascadia Mono", "Liberation Mono", ui-monospace, monospace;
+      font-size: 22px;
+      line-height: 1.25;
+      margin: 0 0 8px;
+      overflow-wrap: break-word;
+    }
+    .conf { color: var(--muted); font-variant-numeric: tabular-nums; margin: 0 0 12px; }
+    .meter { height: 8px; background: var(--line); margin-bottom: 16px; }
+    .meter > span { display: block; height: 100%; background: var(--out); width: 0; }
+    ol { list-style: none; margin: 0; padding: 0; }
+    ol li {
+      display: grid;
+      grid-template-columns: 1.4em 1fr auto;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--line);
+      font-variant-numeric: tabular-nums;
+    }
+    .chart-box { height: 280px; position: relative; }
+    #strip { display: flex; align-items: flex-end; gap: 2px; height: 160px; }
+    #strip i {
+      display: block;
+      flex: 1 1 0;
+      min-width: 2px;
+      background: var(--out);
+    }
+    #strip i.in { background: var(--in); }
+    .legend { color: var(--muted); font-size: 13px; margin-top: 8px; }
+    .legend b { font-weight: 600; }
+    .legend .out { color: var(--out); }
+    .legend .in { color: var(--in); }
+    #alert {
+      margin: 0 24px;
+      color: var(--bad);
+      white-space: pre-wrap;
+    }
+    #alert:empty { display: none; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    caption { text-align: left; color: var(--muted); padding: 16px 0 8px; }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    th:first-child, td:first-child { text-align: left; }
+    footer { color: var(--muted); padding: 16px 24px 28px; font-size: 14px; }
+    @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>CipherPeek</h1>
+      <p id="tunnel" class="status down">proxy offline</p>
+    </div>
+    <div class="modes" role="group" aria-label="Defense mode">
+      <button type="button" data-mode="0" aria-pressed="false">0 Passthrough</button>
+      <button type="button" data-mode="1" aria-pressed="false">1 Naive padding</button>
+      <button type="button" data-mode="2" aria-pressed="false">2 Chameleon</button>
+    </div>
+  </header>
+  <p id="alert" role="alert"></p>
+  <main>
+    <section aria-labelledby="pred-heading">
+      <form class="visit" id="visit-form">
+        <label for="site">Visit</label>
+        <input id="site" name="site" value="example.com" autocomplete="off" spellcheck="false">
+        <button type="submit" id="visit-btn">Visit</button>
+      </form>
+      <p id="visit-status" role="status"></p>
+      <h2 id="pred-heading">Predicted site</h2>
+      <p id="guess" class="guess">—</p>
+      <p id="conf" class="conf">no score yet</p>
+      <div class="meter" id="meter"><span id="meter-bar"></span></div>
+      <ol id="top3"></ol>
+    </section>
+    <section aria-labelledby="strip-heading">
+      <h2 id="strip-heading">Tunnel packets</h2>
+      <div class="chart-box" id="chart-wrap"><canvas id="chart" aria-label="Signed frame length. Positive is client to relay, negative is relay to client."></canvas></div>
+      <div id="strip" hidden></div>
+      <p class="legend"><b class="out">positive / amber</b> client to relay · <b class="in">negative / teal</b> relay to client. tshark on port 9051, the same packet lengths the model was trained on.</p>
+    </section>
+  </main>
+  <section>
+    <table id="results">
+      <caption id="results-note">Accuracy and overhead by mode.</caption>
+      <thead>
+        <tr>
+          <th scope="col">Mode</th>
+          <th scope="col">Accuracy</th>
+          <th scope="col">Top-3</th>
+          <th scope="col">Bandwidth overhead</th>
+          <th scope="col">Time overhead</th>
+          <th scope="col">Traces</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </section>
+  <footer>
+    Closed-world demo. Null cells in the table were not measured. Mode 1 and mode 2 stay unimplemented until the stubs in proxy/defenses.py are filled in.
+  </footer>
+  <script>
+    const guessEl = document.getElementById("guess");
+    const confEl = document.getElementById("conf");
+    const meterBar = document.getElementById("meter-bar");
+    const top3 = document.getElementById("top3");
+    const tunnel = document.getElementById("tunnel");
+    const alertEl = document.getElementById("alert");
+    const note = document.getElementById("results-note");
+    const tbody = document.querySelector("#results tbody");
+    const visitStatus = document.getElementById("visit-status");
+    const visitBtn = document.getElementById("visit-btn");
+    const siteInput = document.getElementById("site");
+    let chart = null;
+    let lastLabel = "";
+
+    function pct(value) {
+      if (value === null || value === undefined) return "—";
+      return (Number(value) * 100).toFixed(1) + "%";
+    }
+
+    function renderPrediction(prediction, message) {
+      const top = prediction && prediction.top ? prediction.top : [];
+      const best = top[0];
+      const label = best ? best.label : "—";
+      guessEl.textContent = label;
+      if (label !== lastLabel) {
+        lastLabel = label;
+        guessEl.setAttribute("aria-live", "polite");
+      }
+      if (!best) {
+        confEl.textContent = message || "no score yet";
+        meterBar.style.width = "0";
+      } else {
+        const p = Math.max(0, Math.min(1, best.confidence));
+        confEl.textContent = (p * 100).toFixed(1) + "% of trees · " + (prediction.window || 0) + " packets";
+        meterBar.style.width = (p * 100).toFixed(1) + "%";
+      }
+      top3.replaceChildren();
+      top.forEach(function (row, index) {
+        const li = document.createElement("li");
+        const rank = document.createElement("span");
+        const name = document.createElement("span");
+        const score = document.createElement("span");
+        rank.textContent = String(index + 1);
+        name.textContent = row.label;
+        score.textContent = (row.confidence * 100).toFixed(1) + "%";
+        li.append(rank, name, score);
+        top3.appendChild(li);
+      });
+    }
+
+    function renderPackets(packets) {
+      if (window.Chart) {
+        document.getElementById("chart-wrap").hidden = false;
+        document.getElementById("strip").hidden = true;
+        const signed = packets.map(function (p) { return p.direction * p.length; });
+        const colors = packets.map(function (p) { return p.direction > 0 ? "#d9974c" : "#2f9e8f"; });
+        if (!chart) {
+          chart = new Chart(document.getElementById("chart"), {
+            type: "bar",
+            data: { labels: signed.map(function (_, i) { return i; }), datasets: [{ data: signed, backgroundColor: colors, barPercentage: 1, categoryPercentage: 1 }] },
+            options: {
+              animation: false,
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false }, tooltip: { enabled: true } },
+              scales: {
+                x: { display: false },
+                y: {
+                  ticks: { color: "#93a1af" },
+                  grid: { color: "#2c3640" },
+                  title: { display: true, text: "signed length (bytes)", color: "#93a1af" }
+                }
+              }
+            }
+          });
+        } else {
+          chart.data.labels = signed.map(function (_, i) { return i; });
+          chart.data.datasets[0].data = signed;
+          chart.data.datasets[0].backgroundColor = colors;
+          chart.update("none");
+        }
+        return;
+      }
+      document.getElementById("chart-wrap").hidden = true;
+      const strip = document.getElementById("strip");
+      strip.hidden = false;
+      const max = packets.reduce(function (m, p) { return Math.max(m, p.length); }, 1);
+      strip.replaceChildren();
+      packets.forEach(function (p) {
+        const bar = document.createElement("i");
+        if (p.direction < 0) bar.className = "in";
+        bar.style.height = Math.max(4, (p.length / max) * 160) + "px";
+        bar.title = (p.direction > 0 ? "+" : "") + p.direction + " " + p.length + " bytes";
+        strip.appendChild(bar);
+      });
+    }
+
+    function renderTable(results) {
+      note.textContent = (results && results.note) || "Accuracy and overhead by mode.";
+      tbody.replaceChildren();
+      const modes = (results && results.modes) || [];
+      modes.forEach(function (row) {
+        const tr = document.createElement("tr");
+        const cells = [
+          row.mode + " " + (row.name || ""),
+          pct(row.accuracy),
+          pct(row.top3_accuracy),
+          pct(row.bandwidth_overhead),
+          pct(row.time_overhead),
+          row.n_traces === 0 || row.n_traces === null || row.n_traces === undefined ? "—" : String(row.n_traces)
+        ];
+        cells.forEach(function (value, index) {
+          const cell = document.createElement(index === 0 ? "th" : "td");
+          if (index === 0) cell.scope = "row";
+          cell.textContent = value;
+          tr.appendChild(cell);
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    function render(msg) {
+      tunnel.textContent = msg.proxy_up ? "tunnel up" : "proxy offline";
+      tunnel.className = "status " + (msg.proxy_up ? "up" : "down");
+      const mode = msg.mode && typeof msg.mode.mode === "number" ? msg.mode.mode : null;
+      document.querySelectorAll(".modes button").forEach(function (button) {
+        button.setAttribute("aria-pressed", String(Number(button.dataset.mode) === mode));
+      });
+      if (msg.visit) {
+        visitStatus.textContent = msg.message || "";
+        visitBtn.disabled = msg.visit.status === "running";
+      }
+      renderPrediction(msg.prediction, msg.message);
+      renderPackets(msg.packets || []);
+      renderTable(msg.results || {});
+    }
+
+    document.querySelectorAll(".modes button").forEach(function (button) {
+      button.addEventListener("click", async function () {
+        alertEl.textContent = "";
+        const res = await fetch("/api/mode", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: Number(button.dataset.mode) })
+        });
+        const body = await res.json();
+        if (!res.ok) alertEl.textContent = body.error || "Mode change failed.";
+      });
+    });
+
+    document.getElementById("visit-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      alertEl.textContent = "";
+      const res = await fetch("/api/visit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: siteInput.value })
+      });
+      const body = await res.json();
+      if (!res.ok) alertEl.textContent = body.error || "Visit failed.";
+    });
+
+    fetch("/api/results").then(function (res) { return res.json(); }).then(renderTable);
+
+    function connect() {
+      const scheme = location.protocol === "https:" ? "wss://" : "ws://";
+      const socket = new WebSocket(scheme + location.host + "/ws");
+      socket.onmessage = function (event) { render(JSON.parse(event.data)); };
+      socket.onclose = function () { setTimeout(connect, 1000); };
+    }
+    connect();
+  </script>
+</body>
+</html>

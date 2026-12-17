@@ -1,0 +1,11 @@
+{
+  "label": "stackoverflow.com",
+  "url": "https://stackoverflow.com/",
+  "mode": 2,
+  "visit": 0,
+  "backend": "tshark",
+  "iface": "lo",
+  "tunnel_port": 9051,
+  "n_packets": 3921,
+  "lab": false
+}

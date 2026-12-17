@@ -1,0 +1,11 @@
+{
+  "label": "news.ycombinator.com",
+  "url": "https://news.ycombinator.com/",
+  "mode": 0,
+  "visit": 28,
+  "backend": "tshark",
+  "iface": "lo",
+  "tunnel_port": 9051,
+  "n_packets": 59,
+  "lab": false
+}

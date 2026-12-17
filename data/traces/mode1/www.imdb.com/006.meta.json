@@ -1,0 +1,11 @@
+{
+  "label": "www.imdb.com",
+  "url": "https://www.imdb.com/",
+  "mode": 1,
+  "visit": 6,
+  "backend": "tshark",
+  "iface": "lo",
+  "tunnel_port": 9051,
+  "n_packets": 175,
+  "lab": false
+}

@@ -1,0 +1,11 @@
+{
+  "label": "www.nytimes.com",
+  "url": "https://www.nytimes.com/",
+  "mode": 2,
+  "visit": 7,
+  "backend": "tshark",
+  "iface": "lo",
+  "tunnel_port": 9051,
+  "n_packets": 564,
+  "lab": false
+}

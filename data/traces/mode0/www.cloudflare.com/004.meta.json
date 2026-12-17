@@ -1,0 +1,11 @@
+{
+  "label": "www.cloudflare.com",
+  "url": "https://www.cloudflare.com/",
+  "mode": 0,
+  "visit": 4,
+  "backend": "tshark",
+  "iface": "lo",
+  "tunnel_port": 9051,
+  "n_packets": 1013,
+  "lab": false
+}
