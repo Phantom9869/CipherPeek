@@ -121,66 +121,6 @@
     }
     th:first-child, td:first-child { text-align: left; }
     footer { color: var(--muted); padding: 16px 24px 28px; font-size: 14px; }
-    :root { view-transition-name: none; }
-    .race-panel {
-      padding: 8px 24px 24px;
-    }
-    .race-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 16px;
-    }
-    #race-state { margin: 0; font-size: 22px; color: var(--muted); }
-    #race-state.locked { color: var(--out); font-weight: 600; }
-    #race {
-      list-style: none;
-      margin: 12px 0 0;
-      padding: 0;
-      display: grid;
-      gap: 14px;
-    }
-    .race-row {
-      display: grid;
-      grid-template-columns: minmax(180px, 1.4fr) minmax(160px, 3fr) 5.5rem;
-      gap: 16px;
-      align-items: center;
-      view-transition-class: race-row;
-      view-transition-name: match-element;
-    }
-    .race-name, .race-pct {
-      font-size: 28px;
-      line-height: 1.2;
-      font-variant-numeric: tabular-nums;
-    }
-    .race-name { overflow-wrap: anywhere; }
-    .race-pct { text-align: right; }
-    .race-row.leader .race-name,
-    .race-row.leader .race-pct { color: var(--out); }
-    progress.race-bar {
-      --progress-bar-fill: var(--in);
-      --progress-bar-radius: 2px;
-      appearance: none;
-      border: 0 solid;
-      overflow: clip;
-      inline-size: 100%;
-      block-size: 28px;
-      border-radius: var(--progress-bar-radius);
-      background: var(--line);
-    }
-    .race-row.leader progress.race-bar { --progress-bar-fill: var(--out); }
-    progress.race-bar::-webkit-progress-bar { background: transparent; }
-    progress.race-bar::-webkit-progress-value {
-      background: var(--progress-bar-fill);
-      border-radius: var(--progress-bar-radius);
-      transition: inline-size 0.3s ease-out;
-    }
-    progress.race-bar::-moz-progress-bar {
-      background: var(--progress-bar-fill);
-      border-radius: var(--progress-bar-radius);
-      transition: inline-size 0.3s ease-out;
-    }
-    .race-caption { color: var(--muted); margin: 12px 0 0; font-size: 16px; }
     .visually-hidden {
       position: absolute;
       width: 1px;
@@ -189,22 +129,173 @@
       clip-path: inset(50%);
       white-space: nowrap;
     }
-    ::view-transition { pointer-events: none; }
-    ::view-transition-group(.race-row) {
-      animation-duration: 0.35s;
-      animation-timing-function: ease-in-out;
+    .eq {
+      --eq-bg: #07060f;
+      --eq-ink: #f4f1ff;
+      --eq-muted: #c4bddf;
+      --eq-line: rgba(255,255,255,.08);
+      position: relative;
+      margin: 8px 24px 20px;
+      padding: 22px 28px 16px;
+      border-radius: 16px;
+      overflow: hidden;
+      color: var(--eq-ink);
+      background:
+        radial-gradient(800px 420px at 50% 110%, rgba(255,61,160,.20), transparent 65%),
+        radial-gradient(700px 380px at 0% 0%, rgba(94,60,255,.22), transparent 60%),
+        radial-gradient(600px 300px at 100% 0%, rgba(0,220,255,.12), transparent 60%),
+        var(--eq-bg);
+      font-family: "Segoe UI", "Liberation Sans", sans-serif;
+    }
+    .eq-floor {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 180px;
+      pointer-events: none;
+      opacity: .35;
+      background-image:
+        linear-gradient(rgba(255,61,200,.18) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,61,200,.18) 1px, transparent 1px);
+      background-size: 48px 48px;
+      transform: perspective(420px) rotateX(62deg);
+      transform-origin: bottom;
+      mask-image: linear-gradient(to top, #000, transparent);
+    }
+    .eq-head, .eq-stage, .eq-labels, .eq-foot { position: relative; }
+    .eq-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .eq-brand { display: flex; align-items: center; gap: 18px; }
+    .mini {
+      display: flex; align-items: flex-end; gap: 4px; height: 44px;
+      padding: 6px 8px; border-radius: 12px;
+      background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1);
+    }
+    .mini i {
+      width: 6px; border-radius: 3px;
+      background: linear-gradient(#ff4fd8, #7a5cff);
+      transform-origin: bottom;
+      animation: eq-bounce 0.9s ease-in-out infinite alternate;
+    }
+    .mini i:nth-child(1) { height: 40%; animation-delay: -.1s; }
+    .mini i:nth-child(2) { height: 80%; animation-delay: -.5s; }
+    .mini i:nth-child(3) { height: 55%; animation-delay: -.3s; }
+    .mini i:nth-child(4) { height: 95%; animation-delay: -.7s; }
+    .mini i:nth-child(5) { height: 35%; animation-delay: -.2s; }
+    @keyframes eq-bounce { from { transform: scaleY(.45); } to { transform: scaleY(1); } }
+    .eq-title { font-size: 32px; font-weight: 700; letter-spacing: -.4px; margin: 0; color: var(--eq-ink); text-transform: none; }
+    .eq-title span { background: linear-gradient(90deg, #ff4fd8, #ffb347); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .eq-kicker {
+      font-family: "Cascadia Mono", "Liberation Mono", ui-monospace, monospace;
+      color: var(--eq-muted); font-size: 15px; letter-spacing: 2px; text-transform: uppercase; margin: 2px 0 0;
+    }
+    .eq-right { display: flex; align-items: center; gap: 22px; }
+    .wave { display: flex; align-items: flex-end; gap: 3px; height: 44px; width: min(250px, 28vw); }
+    .wave i { flex: 1; border-radius: 2px; background: rgba(0,220,255,.55); min-height: 4px; }
+    .wave i.big { background: #ff4fd8; }
+    .pill {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 20px; border-radius: 12px;
+      font-family: "Cascadia Mono", "Liberation Mono", ui-monospace, monospace;
+      font-weight: 700; font-size: 18px; letter-spacing: 2px; text-transform: uppercase;
+    }
+    .pill.live { color: #ffb347; border: 1px solid rgba(255,179,71,.55); background: rgba(255,179,71,.08); }
+    .pill.live i { width: 11px; height: 11px; border-radius: 50%; background: #ffb347; box-shadow: 0 0 12px #ffb347; animation: eq-blink 1s infinite; }
+    @keyframes eq-blink { 50% { opacity: .2; } }
+    .pill.locked { color: #07060f; background: linear-gradient(90deg, #3dffb5, #00dcff); box-shadow: 0 0 34px rgba(61,255,181,.55); }
+    .eq-stage { margin-top: 18px; display: grid; grid-template-columns: 72px 1fr; min-height: 0; }
+    .axis { position: relative; font-family: "Cascadia Mono", "Liberation Mono", ui-monospace, monospace; color: var(--eq-muted); font-size: 16px; }
+    .axis span { position: absolute; right: 12px; transform: translateY(-50%); }
+    .plot { position: relative; height: 440px; }
+    .gl { position: absolute; left: 0; right: 0; border-top: 1px dashed rgba(255,255,255,.09); }
+    .base {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+      background: linear-gradient(90deg, rgba(122,92,255,.2), rgba(255,79,216,.7), rgba(0,220,255,.3));
+      box-shadow: 0 0 16px rgba(255,79,216,.5);
+    }
+    .cols { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+    .col {
+      position: absolute; top: 0; bottom: 0; width: 20%;
+      transition: transform .85s cubic-bezier(.22,.9,.3,1), opacity .55s ease;
+    }
+    .inner { position: absolute; inset: 0 16px; display: flex; flex-direction: column; align-items: center; }
+    .val {
+      position: absolute; left: 0; right: 0; text-align: center;
+      font-size: 44px; font-weight: 700; color: #f4f1ff;
+      font-variant-numeric: tabular-nums;
+      transition: bottom .3s cubic-bezier(.3,.8,.3,1);
+      z-index: 3; text-shadow: 0 2px 10px rgba(0,0,0,.65);
+    }
+    .val small { font-size: 26px; opacity: .9; }
+    .stack {
+      position: absolute; left: 0; right: 0; bottom: 0; min-height: 8px; border-radius: 5px;
+      transition: height .3s cubic-bezier(.3,.8,.3,1);
+    }
+    .stack::before {
+      content: ""; position: absolute; inset: 0; border-radius: 6px; background: rgba(255,255,255,.035);
+      -webkit-mask-image: repeating-linear-gradient(0deg, #000 0 12px, transparent 12px 17px);
+      mask-image: repeating-linear-gradient(0deg, #000 0 12px, transparent 12px 17px);
+    }
+    .lvl {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 100%; border-radius: 5px;
+      background: linear-gradient(0deg, #6a4bff, #9a6bff);
+      box-shadow: 0 0 12px rgba(122,92,255,.35);
+      -webkit-mask-image: repeating-linear-gradient(0deg, #000 0 12px, transparent 12px 17px);
+      mask-image: repeating-linear-gradient(0deg, #000 0 12px, transparent 12px 17px);
+    }
+    .col.leader .lvl { background: linear-gradient(0deg, #ff3fae, #ff7a59 60%, #ffc34d); box-shadow: 0 0 18px rgba(255,79,174,.55); }
+    .peak {
+      position: absolute; left: 0; right: 0; height: 5px; border-radius: 3px;
+      background: #fff; box-shadow: 0 0 14px #fff; transition: bottom .3s; opacity: .9;
+    }
+    .col.leader .val { font-size: 60px; color: #fff; text-shadow: 0 0 26px rgba(255,79,174,.8); }
+    .col.leader .inner::before {
+      content: ""; position: absolute; left: -10px; right: -10px; top: 40px; bottom: -6px; border-radius: 18px;
+      background: radial-gradient(ellipse at bottom, rgba(255,79,174,.20), transparent 70%);
+      pointer-events: none;
+    }
+    body.locked .col.leader .lvl { background: linear-gradient(0deg, #00c2a8, #3dffb5 60%, #9dffdf); box-shadow: 0 0 20px rgba(61,255,181,.6); }
+    body.locked .col.leader .val { text-shadow: 0 0 26px rgba(61,255,181,.8); }
+    body.locked .col.leader .inner::before { background: radial-gradient(ellipse at bottom, rgba(61,255,181,.20), transparent 70%); }
+    .eq-labels { position: relative; height: 132px; margin-left: 72px; }
+    .lab {
+      position: absolute; top: 0; width: 20%; text-align: center; padding: 12px 6px 0;
+      transition: transform .85s cubic-bezier(.22,.9,.3,1), opacity .55s ease;
+    }
+    .lab .rk {
+      font-family: "Cascadia Mono", "Liberation Mono", ui-monospace, monospace;
+      font-size: 16px; color: var(--eq-muted); letter-spacing: 2px;
+    }
+    .lab .nm {
+      font-family: "Cascadia Mono", "Liberation Mono", ui-monospace, monospace;
+      font-size: 22px; font-weight: 700; color: #f4f1ff; margin-top: 6px;
+      line-height: 1.15;
+    }
+    .lab.leader .nm { font-size: 26px; color: #fff; font-weight: 700; text-shadow: 0 0 18px rgba(255,79,174,.7); }
+    .lab.leader .rk { color: #ff7acb; }
+    body.locked .lab.leader .nm { text-shadow: 0 0 18px rgba(61,255,181,.7); }
+    body.locked .lab.leader .rk { color: #3dffb5; }
+    .lab .lk {
+      display: none; margin: 8px auto 0; width: max-content;
+      font-family: "Cascadia Mono", "Liberation Mono", ui-monospace, monospace;
+      font-size: 15px; letter-spacing: 2px; padding: 4px 10px; border-radius: 6px;
+      color: #07060f; background: linear-gradient(90deg, #3dffb5, #00dcff); font-weight: 700;
+    }
+    body.locked .lab.leader .lk { display: block; }
+    .eq-foot {
+      display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      font-family: "Cascadia Mono", "Liberation Mono", ui-monospace, monospace;
+      color: var(--eq-muted); font-size: 15px; letter-spacing: .4px;
+      border-top: 1px solid var(--eq-line); padding-top: 12px; margin-top: 8px;
     }
     @media (prefers-reduced-motion: reduce) {
       * { scroll-behavior: auto; }
-      ::view-transition-group(*),
-      ::view-transition-old(*),
-      ::view-transition-new(*) { animation: none; }
-      progress.race-bar::-webkit-progress-value,
-      progress.race-bar::-moz-progress-bar { transition: none; }
+      .col, .lab, .val, .stack, .peak, .mini i, .pill.live i { animation: none; transition: none; }
     }
     @media (max-width: 800px) {
-      .race-row { grid-template-columns: 1fr auto; }
-      .race-name { grid-column: 1 / -1; }
+      .plot { height: 320px; }
+      .val { font-size: 28px; }
+      .col.leader .val { font-size: 36px; }
+      .lab .nm { font-size: 16px; }
+      .lab.leader .nm { font-size: 20px; }
     }
   </style>
 </head>
@@ -243,13 +334,33 @@
       <p class="legend"><b class="out">positive / amber</b> client to relay · <b class="in">negative / teal</b> relay to client. tshark on port 9051, the same packet lengths the model was trained on.</p>
     </section>
   </main>
-  <section class="race-panel" aria-labelledby="race-heading">
-    <div class="race-head">
-      <h2 id="race-heading">Top 5</h2>
-      <p id="race-state">Waiting for packets</p>
+  <section class="eq" aria-labelledby="race-heading">
+    <div class="eq-floor"></div>
+    <div class="eq-head">
+      <div class="eq-brand">
+        <div class="mini" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div>
+          <h2 class="eq-title" id="race-heading">Signal <span>equalizer</span></h2>
+          <p class="eq-kicker">live top-5 channel race</p>
+        </div>
+      </div>
+      <div class="eq-right">
+        <div class="wave" id="wave" aria-hidden="true"></div>
+        <div class="pill live" id="pill"><i></i><span id="pilltxt">Listening</span></div>
+      </div>
     </div>
-    <ol id="race"></ol>
-    <p class="race-caption">Closed world. These bars are trained classes only.</p>
+    <div class="eq-stage">
+      <div class="axis" id="axis"></div>
+      <div class="plot" id="plot">
+        <div class="cols" id="cols"></div>
+        <div class="base"></div>
+      </div>
+    </div>
+    <div class="eq-labels" id="labels"></div>
+    <p class="eq-foot">
+      <span>channel height = classifier score (share of model votes) · closed-world: trained sites only</span>
+      <span>encrypted metadata · sizes &amp; timing</span>
+    </p>
     <p id="race-status" class="visually-hidden" role="status"></p>
   </section>
   <section>
@@ -288,9 +399,11 @@
     let chart = null;
     let lastLabel = "";
     let lastLeader = "";
-    let lastOrder = "";
     let wasLocked = false;
-    const raceItems = new Map();
+    const eqCols = {};
+    const eqLabs = {};
+    const eqPeaks = {};
+    const EQ_TOP = 78;
 
     function pct(value) {
       if (value === null || value === undefined) return "—";
@@ -375,74 +488,117 @@
       });
     }
 
-    function reorder(container, orderedNodes) {
-      orderedNodes.forEach(function (node) {
-        if (!node) return;
-        if (Object.hasOwn(Element.prototype, "moveBefore") && node.parentElement === container) {
-          try {
-            container.moveBefore(node, null);
-            return;
-          } catch (err) {
-            // A view transition can put a node in a hierarchy moveBefore rejects.
-          }
-        }
-        container.append(node);
+    function layoutGrid() {
+      const plot = document.getElementById("plot");
+      const axis = document.getElementById("axis");
+      const colsEl = document.getElementById("cols");
+      const height = plot.clientHeight;
+      axis.replaceChildren();
+      plot.querySelectorAll(".gl").forEach(function (node) { node.remove(); });
+      [0, 25, 50, 75, 100].forEach(function (mark) {
+        const y = EQ_TOP + (height - EQ_TOP) * (1 - mark / 100);
+        const line = document.createElement("div");
+        line.className = "gl";
+        line.style.top = y + "px";
+        plot.insertBefore(line, colsEl);
+        const label = document.createElement("span");
+        label.textContent = mark + "%";
+        label.style.top = y + "px";
+        axis.appendChild(label);
       });
     }
 
-    function renderRace(prediction) {
-      const list = document.getElementById("race");
-      const state = document.getElementById("race-state");
-      const status = document.getElementById("race-status");
+    function setSiteName(node, site) {
+      node.replaceChildren();
+      const parts = site.split(".");
+      parts.forEach(function (part, index) {
+        node.append(part);
+        if (index < parts.length - 1) {
+          node.append(".");
+          node.append(document.createElement("wbr"));
+        }
+      });
+    }
+
+    function ensureChannel(site) {
+      if (eqCols[site]) return;
+      const column = document.createElement("div");
+      column.className = "col";
+      column.style.opacity = "0";
+      column.innerHTML = '<div class="inner"><div class="val">0.0<small>%</small></div><div class="stack"><div class="lvl"></div><div class="peak"></div></div></div>';
+      document.getElementById("cols").appendChild(column);
+      eqCols[site] = column;
+      const lab = document.createElement("div");
+      lab.className = "lab";
+      lab.style.opacity = "0";
+      const rank = document.createElement("div");
+      rank.className = "rk";
+      const name = document.createElement("div");
+      name.className = "nm";
+      setSiteName(name, site);
+      const lock = document.createElement("div");
+      lock.className = "lk";
+      lock.textContent = "LOCKED";
+      lab.append(rank, name, lock);
+      document.getElementById("labels").appendChild(lab);
+      eqLabs[site] = lab;
+    }
+
+    function renderEqualizer(prediction) {
       const top = prediction && prediction.top ? prediction.top.slice(0, 5) : [];
       const locked = !!(prediction && prediction.locked);
-      state.textContent = locked ? "Locked" : (top.length ? "Scoring the packets so far" : "Waiting for packets");
-      state.className = locked ? "locked" : "";
-
-      function update() {
-        const wanted = new Set(top.map(function (row) { return row.label; }));
-        raceItems.forEach(function (node, label) {
-          if (!wanted.has(label)) {
-            node.remove();
-            raceItems.delete(label);
-          }
-        });
-        top.forEach(function (row, index) {
-          let li = raceItems.get(row.label);
-          if (!li) {
-            li = document.createElement("li");
-            li.className = "race-row";
-            const name = document.createElement("span");
-            name.className = "race-name";
-            const bar = document.createElement("progress");
-            bar.className = "race-bar";
-            bar.max = 1;
-            const pctEl = document.createElement("span");
-            pctEl.className = "race-pct";
-            li.append(name, bar, pctEl);
-            raceItems.set(row.label, li);
-          }
-          li.querySelector(".race-name").textContent = row.label;
-          const bar = li.querySelector("progress");
-          bar.value = Math.max(0, Math.min(1, Number(row.confidence) || 0));
-          bar.setAttribute("aria-label", row.label);
-          li.querySelector(".race-pct").textContent = ((Number(row.confidence) || 0) * 100).toFixed(1) + "%";
-          li.classList.toggle("leader", locked && index === 0);
-        });
-        reorder(list, top.map(function (row) { return raceItems.get(row.label); }));
-      }
-
-      const order = top.map(function (row) { return row.label; }).join("|");
-      const orderChanged = order !== lastOrder;
-      lastOrder = order;
-      if (orderChanged && list.startViewTransition) {
-        list.startViewTransition(update);
-      } else if (orderChanged && document.startViewTransition) {
-        document.startViewTransition(update);
+      const plot = document.getElementById("plot");
+      const height = plot.clientHeight || 440;
+      const shown = new Set();
+      top.forEach(function (row, index) {
+        const site = row.label;
+        const percent = Math.max(0, Math.min(100, (Number(row.confidence) || 0) * 100));
+        shown.add(site);
+        ensureChannel(site);
+        const column = eqCols[site];
+        const lab = eqLabs[site];
+        column.style.transform = "translateX(" + (index * 100) + "%)";
+        column.style.opacity = "1";
+        lab.style.transform = "translateX(" + (index * 100) + "%)";
+        lab.style.opacity = "1";
+        column.classList.toggle("leader", index === 0);
+        lab.classList.toggle("leader", index === 0);
+        const barHeight = (height - EQ_TOP) * Math.max(percent, 2) / 100;
+        column.querySelector(".stack").style.height = barHeight + "px";
+        const value = column.querySelector(".val");
+        value.style.bottom = (barHeight + 14) + "px";
+        value.innerHTML = percent.toFixed(1) + "<small>%</small>";
+        eqPeaks[site] = Math.max(percent, (eqPeaks[site] || 0) - 0.6);
+        const peak = column.querySelector(".peak");
+        const peakPct = Math.min(100, (eqPeaks[site] / Math.max(percent, 0.5)) * 100);
+        peak.style.bottom = "calc(" + peakPct + "% + 7px)";
+        peak.style.opacity = locked && index !== 0 ? "0.45" : "0.9";
+        lab.querySelector(".rk").textContent = (locked && index === 0) ? "TOP CHANNEL" : ("CH " + (index + 1));
+        setSiteName(lab.querySelector(".nm"), site);
+      });
+      Object.keys(eqCols).forEach(function (site) {
+        if (shown.has(site)) return;
+        eqCols[site].style.opacity = "0";
+        eqLabs[site].style.opacity = "0";
+        eqCols[site].classList.remove("leader");
+        eqLabs[site].classList.remove("leader");
+        eqPeaks[site] = 0;
+      });
+      document.body.classList.toggle("locked", locked);
+      const pill = document.getElementById("pill");
+      pill.className = "pill " + (locked ? "locked" : "live");
+      pill.replaceChildren();
+      if (locked) {
+        const text = document.createElement("span");
+        text.textContent = "Locked";
+        pill.appendChild(text);
       } else {
-        update();
+        const dot = document.createElement("i");
+        const text = document.createElement("span");
+        text.textContent = "Listening";
+        pill.append(dot, text);
       }
-
+      const status = document.getElementById("race-status");
       const leader = top[0] ? top[0].label : "";
       if (leader && (leader !== lastLeader || (locked && !wasLocked))) {
         status.textContent = locked ? ("Locked on " + leader) : ("Leading: " + leader);
@@ -490,7 +646,7 @@
       }
       scoreNote.textContent = msg.score_note || "";
       renderPrediction(msg.prediction, msg.message);
-      renderRace(msg.prediction);
+      renderEqualizer(msg.prediction);
       renderPackets(msg.packets || []);
       renderTable(msg.results || {});
     }
@@ -521,6 +677,18 @@
     });
 
     fetch("/api/results").then(function (res) { return res.json(); }).then(renderTable);
+
+    (function buildWave() {
+      const wave = document.getElementById("wave");
+      for (let i = 0; i < 40; i++) {
+        const bar = document.createElement("i");
+        bar.style.height = (8 + ((i * 17) % 30)) + "px";
+        if (i % 7 === 0) bar.className = "big";
+        wave.appendChild(bar);
+      }
+    })();
+    layoutGrid();
+    window.addEventListener("resize", layoutGrid);
 
     function connect() {
       const scheme = location.protocol === "https:" ? "wss://" : "ws://";
