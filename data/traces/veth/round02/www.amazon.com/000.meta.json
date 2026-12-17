@@ -1,0 +1,12 @@
+{
+  "label": "www.amazon.com",
+  "url": "https://www.amazon.com/",
+  "round": 2,
+  "iface": "veth-host",
+  "client_ip": "10.88.0.1",
+  "snaplen": 96,
+  "n_packets": 1426,
+  "max_length": 1514,
+  "bytes": 1755406,
+  "capture": "veth tcp port 9051, direction from client IP, frame.len"
+}

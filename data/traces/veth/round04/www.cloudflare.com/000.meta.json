@@ -1,0 +1,12 @@
+{
+  "label": "www.cloudflare.com",
+  "url": "https://www.cloudflare.com/",
+  "round": 4,
+  "iface": "veth-host",
+  "client_ip": "10.88.0.1",
+  "snaplen": 96,
+  "n_packets": 1433,
+  "max_length": 1514,
+  "bytes": 1560269,
+  "capture": "veth tcp port 9051, direction from client IP, frame.len"
+}

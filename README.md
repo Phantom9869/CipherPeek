@@ -99,6 +99,8 @@ python -m models.train --traces data/traces/lab
 | `collector/live_capture.py` | One growing tshark CSV for the live page. |
 | `collector/hotspot.py` | pcap/pcapng from a hotspot adapter → the same trace, then the existing model. |
 | `collector/pcap_parse.py` | tshark, or a builtin reader, for pcap and pcapng. On-wire length, not snaplen. |
+| `collector/veth_rounds.py` | Real tunnel capture on a veth (MTU 1500), one visit per site per round. |
+| `eval/round_holdout.py` | Leave-one-round-out, inner hyperparameter search, shuffled-label control. |
 | `features/extract.py` | k-FP / CUMUL-style vectors. |
 | `models/train.py` | Random forest, optional XGBoost, confusion matrix, `results/latest.json`. |
 | `models/infer_live.py` | Top-3 on a tshark CSV, including one visit window. |
@@ -131,6 +133,7 @@ Labels are the directory name: `data/traces/mode0/github.com/000.csv`.
 - Mode 2 is a cut-down Chameleon: see READ_FIRST.md for the list of simplifications. It is not a reproduction of the paper's Tor experiment.
 - A training run with a handful of traces is marked `unreliable` in `results/latest.json`. That flag means the number only checks that the pipeline runs.
 - Hotspot ingest reads a pcapng recorded on the Windows Mobile Hotspot adapter (dumpcap/Npcap) and scores it in WSL2. The device has to be joined to that hotspot. Over-the-air sniffing is not supported. The shipped model was not trained on hotspot traces; retrain on that setup before quoting a label. See [docs/HOTSPOT_DEMO.md](docs/HOTSPOT_DEMO.md).
+- A 15-site veth capture, 5 rounds, is in [docs/VETH_EVAL.md](docs/VETH_EVAL.md). Leave-one-round-out there is not the 0.993 loopback cross-validation, and it is not a result to set beside anyone else's number.
 
 ## Threat model, one paragraph
 

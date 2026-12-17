@@ -1,0 +1,12 @@
+{
+  "label": "www.imdb.com",
+  "url": "https://www.imdb.com/",
+  "round": 0,
+  "iface": "veth-host",
+  "client_ip": "10.88.0.1",
+  "snaplen": 96,
+  "n_packets": 70,
+  "max_length": 1514,
+  "bytes": 37037,
+  "capture": "veth tcp port 9051, direction from client IP, frame.len"
+}
