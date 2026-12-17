@@ -3,8 +3,19 @@
 # scripts/demo.sh must already be running.
 set -euo pipefail
 
+cd "$(dirname "$0")/.."
+
 site="${1:-example.com}"
+if [[ -f var/demo.env ]]; then
+  # shellcheck disable=SC1091
+  source var/demo.env
+fi
 base="${CIPHERPEEK_DASHBOARD:-http://127.0.0.1:8080}"
+case "$site" in
+  example.com|http://example.com|https://example.com|https://example.com/|http://example.com/)
+    echo "example.com checks the tunnel. It is not one of the 15 trained sites, so the guess cannot be example.com."
+    ;;
+esac
 payload="$(python3 -c 'import json,sys; print(json.dumps({"url": sys.argv[1]}))' "$site")"
 
 echo "visiting ${site}"

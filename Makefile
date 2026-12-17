@@ -4,7 +4,7 @@ LISTEN ?= 127.0.0.1:9050
 RELAY ?= 127.0.0.1:9051
 CONTROL ?= 127.0.0.1:9052
 
-.PHONY: help certs relay client collect lab train infer dashboard test fetch demo visit
+.PHONY: help certs relay client collect lab train infer dashboard test fetch demo visit hotspot
 
 help:
 	@echo "demo      relay + client + tshark + dashboard (Ctrl+C stops them)"
@@ -18,6 +18,7 @@ help:
 	@echo "train     fit the random forest on data/traces/mode0"
 	@echo "dashboard live page on http://127.0.0.1:8080"
 	@echo "test      pytest"
+	@echo "hotspot   pcap -> trace -> guess: make hotspot PCAP=... IP=... MAC=..."
 
 certs:
 	$(PYTHON) scripts/gen_certs.py
@@ -29,8 +30,8 @@ client: certs
 	$(PYTHON) -m proxy.client --listen $(LISTEN) --relay $(RELAY) --control $(CONTROL) --mode 0
 
 fetch:
-	curl -fsS -o /dev/null -w "http %{http_code}\n" -x http://127.0.0.1:9050 http://example.com/
-	curl -fsS -o /dev/null -w "https %{http_code}\n" -x http://127.0.0.1:9050 https://example.com/
+	curl -fsS -o /dev/null -w "http %{http_code}\n" -x http://$(LISTEN) http://example.com/
+	curl -fsS -o /dev/null -w "https %{http_code}\n" -x http://$(LISTEN) https://example.com/
 
 collect:
 	$(PYTHON) -m collector.capture --visits $(or $(VISITS),30) $(if $(LIMIT),--limit $(LIMIT),)
@@ -56,3 +57,8 @@ dashboard:
 
 test:
 	$(PYTHON) -m pytest -q
+
+hotspot:
+	@test -n "$(PCAP)" || { echo "set PCAP=path and IP= and/or MAC="; exit 1; }
+	@test -n "$(IP)$(MAC)" || { echo "set IP= and/or MAC="; exit 1; }
+	$(PYTHON) -m collector.hotspot --pcap "$(PCAP)" $(if $(IP),--client-ip "$(IP)",) $(if $(MAC),--client-mac "$(MAC)",) --out "$(or $(OUT),var/hotspot_trace.csv)"

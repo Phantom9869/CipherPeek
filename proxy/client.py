@@ -8,8 +8,8 @@ Ports, and why they are split:
 - ``--control`` (9052) is a tiny HTTP API so the dashboard can read and set
   the defense mode without restarting Chrome.
 
-The live CSV (``var/live_trace.csv``) is a frame log for the dashboard.
-It is not a substitute for the tshark traces the collector writes.
+``var/live_trace.csv`` is the proxy frame log, for debugging padding.
+The dashboard scores ``var/live_packets.csv`` (tshark on the tunnel), not this file.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ import asyncio
 import json
 import logging
 import ssl
+import threading
 from pathlib import Path
 
 from proxy.browser_proxy import handle_browser
@@ -216,7 +217,7 @@ class Client:
         """Ask the relay to change defense. Returns an HTTP status and a JSON body."""
 
         try:
-            defense = require_implemented(mode, role=self.defense.role)
+            defense = await asyncio.to_thread(require_implemented, mode, self.defense.role)
         except ValueError as exc:
             return 400, {"error": str(exc), "mode": self.mode}
         except NotImplementedError as exc:
@@ -227,7 +228,7 @@ class Client:
         self._pending_mode = loop.create_future()
         try:
             await self.tunnel.send(Frame(F_CONTROL, 0, control_body("MODE", str(mode))))
-            ok, detail = await asyncio.wait_for(self._pending_mode, timeout=3)
+            ok, detail = await asyncio.wait_for(self._pending_mode, timeout=15)
         except (OSError, asyncio.TimeoutError) as exc:
             return 504, {"error": f"relay did not confirm: {exc}", "mode": self.mode}
         if not ok:
@@ -455,8 +456,18 @@ def _parse_hostport(value: str) -> tuple[str, int]:
     return host, int(port_text)
 
 
+def _warm_templates() -> None:
+    from proxy.defenses import warm_template_pool
+
+    try:
+        warm_template_pool()
+    except Exception:
+        log.exception("template pool failed to load")
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    threading.Thread(target=_warm_templates, name="template-pool", daemon=True).start()
     parser = argparse.ArgumentParser(description="CipherPeek client proxy")
     parser.add_argument("--listen", default="127.0.0.1:9050")
     parser.add_argument("--relay", default="127.0.0.1:9051")

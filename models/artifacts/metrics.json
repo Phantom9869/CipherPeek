@@ -3,19 +3,31 @@
   "mode0": {
     "mode": 0,
     "name": "passthrough",
-    "accuracy": 1.0,
-    "top3_accuracy": 1.0,
-    "macro_f1": 1.0,
+    "accuracy": 0.9933333333333333,
+    "top3_accuracy": 0.9933333333333333,
+    "macro_f1": 0.9933314809669352,
     "bandwidth_overhead": 0.0,
     "time_overhead": 0.0,
-    "n_traces": 9,
-    "unreliable": true,
-    "detail": "3-fold stratified CV on 9 traces, 3 sites. Top-3 is uninformative with 3 or fewer sites. Too small to quote as a result; this checks the pipeline.",
+    "n_traces": 450,
+    "unreliable": false,
+    "detail": "5-fold stratified CV on 450 traces, 15 sites.",
     "xgboost_accuracy": null
   },
   "per_site": {
-    "en.wikipedia.org": 3,
-    "example.com": 3,
-    "news.ycombinator.com": 3
+    "archive.org": 30,
+    "en.wikipedia.org": 30,
+    "github.com": 30,
+    "news.ycombinator.com": 30,
+    "stackoverflow.com": 30,
+    "www.amazon.com": 30,
+    "www.apple.com": 30,
+    "www.bbc.com": 30,
+    "www.cloudflare.com": 30,
+    "www.imdb.com": 30,
+    "www.microsoft.com": 30,
+    "www.mozilla.org": 30,
+    "www.nytimes.com": 30,
+    "www.reddit.com": 30,
+    "www.theguardian.com": 30
   }
 }
