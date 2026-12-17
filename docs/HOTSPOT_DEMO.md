@@ -194,7 +194,7 @@ There is no live hotspot strip on the dashboard. The dashboard scores the Cipher
 
 Two different comparisons. Do not merge them when you speak.
 
-**On stage, in WSL, the tunnel.** `scripts/demo.sh`, then a trained site in mode 0, then mode 2 and the same site again. The live guess is the mode-0 model. Mode 2 is zero-shot. The table's Retrained column is the attacker who trains on the defense. PRESENTING.md is the order. That demo does not use the Mac or the hotspot.
+**On stage, in WSL, the tunnel.** `scripts/demo.sh`, then a trained site in mode 0, then mode 2 and the same site again. The live guess is the mode-0 model. Mode 2 is zero-shot. The table's Retrained column is the attacker who trains on the defense. That demo does not use the Mac or the hotspot.
 
 **On a hotspot trace, offline.** The JSON `defense` array is the same model on the raw lengths and on simulated padded and morphed lengths. It shows what those defenses would do to this length sequence. It is not the Mac's browser being morphed, and it is not a retrained attacker. To actually morph traffic you have to send it through the CipherPeek proxy. A Mac browsing normally through the hotspot does not do that.
 

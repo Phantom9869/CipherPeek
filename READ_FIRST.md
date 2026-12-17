@@ -1,6 +1,6 @@
 # Read this first
 
-You have about 45 minutes for a first pass over the code. The defenses and the defense-aware eval are already implemented. The section at the bottom is how to study them before the finale on 18 Dec. The stage script is [PRESENTING.md](PRESENTING.md). The Windows hotspot runbook is [docs/HOTSPOT_DEMO.md](docs/HOTSPOT_DEMO.md).
+You have about 45 minutes for a first pass over the code. The defenses and the defense-aware eval are already implemented. The section at the bottom is how to study them before the finale on 18 Dec. The Windows hotspot runbook is [docs/HOTSPOT_DEMO.md](docs/HOTSPOT_DEMO.md).
 
 The game-plan PDF is the original pitch. Its accuracy numbers and overhead ranges are hypotheses. Do not copy them into the dashboard, the README, or a slide as if this repo had produced them. When you have measurements, write those, and say how many traces they came from.
 

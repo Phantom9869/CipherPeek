@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Start the relay, the client, a live tshark capture, and the dashboard.
-# Ctrl+C stops all four. See PRESENTING.md for the stage order.
+# Ctrl+C stops all four.
 #
 # Defaults match a single laptop with the relay on 127.0.0.1. Override
 # them when a port or the interface is different on your machine:

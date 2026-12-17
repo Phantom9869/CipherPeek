@@ -70,7 +70,7 @@ This starts the relay, the client proxy, a live tshark capture on loopback (`lo`
 bash scripts/visit.sh en.wikipedia.org
 ```
 
-Click **2 Chameleon** on the dashboard and visit the same site again to see the defense. Ctrl+C in the first terminal stops everything. Stage order: [PRESENTING.md](../PRESENTING.md).
+Click **2 Chameleon** on the dashboard and visit the same site again to see the defense. Ctrl+C in the first terminal stops everything.
 
 ## 4. Other Linux flows
 

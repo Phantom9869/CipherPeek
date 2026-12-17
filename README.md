@@ -296,7 +296,6 @@ CSV header: `ts,direction,length`.
 ## More docs
 
 - [READ_FIRST.md](READ_FIRST.md): reading order, and how modes 1 and 2 work.
-- [PRESENTING.md](PRESENTING.md): stage order and what to say.
 - [DEMO.md](DEMO.md): one-command demo notes.
 - [RESULTS.md](RESULTS.md): full loopback results.
 - [docs/HOTSPOT_DEMO.md](docs/HOTSPOT_DEMO.md): Windows hotspot capture and WSL2 analysis.

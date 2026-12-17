@@ -1,6 +1,6 @@
 # Demo
 
-The stage order, what to say, and the fallbacks are in [PRESENTING.md](PRESENTING.md). This file is the one-command note. The Windows hotspot plus a Mac client is [docs/HOTSPOT_DEMO.md](docs/HOTSPOT_DEMO.md), and it is a different capture from this tunnel.
+This file is the one-command note. The Windows hotspot plus a Mac client is [docs/HOTSPOT_DEMO.md](docs/HOTSPOT_DEMO.md), and it is a different capture from this tunnel.
 
 One command brings the tunnel, the live packet capture, and the page up. Ctrl+C tears them down.
 
