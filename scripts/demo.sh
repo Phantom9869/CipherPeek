@@ -4,9 +4,14 @@
 #
 # Defaults match a single laptop with the relay on 127.0.0.1. Override
 # them when a port or the interface is different on your machine:
-#   CIPHERPEEK_BIND, CIPHERPEEK_PROXY_PORT, CIPHERPEEK_RELAY_PORT,
+#   CIPHERPEEK_BIND, CIPHERPEEK_PROXY_BIND, CIPHERPEEK_PROXY_PORT, CIPHERPEEK_RELAY_PORT,
 #   CIPHERPEEK_CONTROL_PORT, CIPHERPEEK_DASHBOARD_HOST, CIPHERPEEK_DASHBOARD_PORT,
 #   IFACE, PYTHON
+#
+# CIPHERPEEK_BIND sets the bind address for the relay, the client proxy, and
+# the control port (default 127.0.0.1). CIPHERPEEK_PROXY_BIND overrides it for
+# the browser proxy (9050) only, so the two-laptop demo can expose just that
+# port. Anything other than loopback prints a loud open-proxy warning.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,6 +26,7 @@ else
 fi
 
 BIND="${CIPHERPEEK_BIND:-127.0.0.1}"
+PROXY_BIND="${CIPHERPEEK_PROXY_BIND:-$BIND}"
 PROXY_PORT="${CIPHERPEEK_PROXY_PORT:-9050}"
 RELAY_PORT="${CIPHERPEEK_RELAY_PORT:-9051}"
 CONTROL_PORT="${CIPHERPEEK_CONTROL_PORT:-9052}"
@@ -45,6 +51,7 @@ check_host() {
   fi
 }
 RELAY_CHECK="$(check_host "$BIND")"
+PROXY_CHECK="$(check_host "$PROXY_BIND")"
 DASH_CHECK="$(check_host "$DASH_HOST")"
 
 export CIPHERPEEK_CONTROL="${BIND}:${CONTROL_PORT}"
@@ -76,7 +83,7 @@ sys.exit(0 if code == 0 else 1)
 PY
 }
 
-for spec in "${RELAY_CHECK}:${PROXY_PORT}" "${RELAY_CHECK}:${RELAY_PORT}" "${RELAY_CHECK}:${CONTROL_PORT}" "${DASH_CHECK}:${DASH_PORT}"; do
+for spec in "${PROXY_CHECK}:${PROXY_PORT}" "${RELAY_CHECK}:${RELAY_PORT}" "${RELAY_CHECK}:${CONTROL_PORT}" "${DASH_CHECK}:${DASH_PORT}"; do
   host="${spec%:*}"
   port="${spec##*:}"
   if port_busy "$host" "$port"; then
@@ -164,8 +171,8 @@ for _ in range(50):
 sys.exit(f"relay did not listen on {host}:{port}. see var/relay.log")
 PY
 
-echo "starting client on ${BIND}:${PROXY_PORT}"
-"$PY" -m proxy.client --listen "${BIND}:${PROXY_PORT}" --relay "${BIND}:${RELAY_PORT}" --control "${BIND}:${CONTROL_PORT}" --mode 0 >var/client.log 2>&1 &
+echo "starting client on ${PROXY_BIND}:${PROXY_PORT}"
+"$PY" -m proxy.client --listen "${PROXY_BIND}:${PROXY_PORT}" --relay "${BIND}:${RELAY_PORT}" --control "${BIND}:${CONTROL_PORT}" --mode 0 >var/client.log 2>&1 &
 pids+=($!)
 
 "$PY" - "$RELAY_CHECK" "$CONTROL_PORT" << 'PY'
@@ -228,6 +235,10 @@ echo "CipherPeek is up."
 echo "  page    ${CIPHERPEEK_DASHBOARD}"
 echo "  visit   scripts/visit.sh en.wikipedia.org"
 echo "          (example.com only checks the tunnel; it is not one of the 15 trained sites)"
+if [[ "$PROXY_BIND" != "127.0.0.1" && "$PROXY_BIND" != "localhost" && "$PROXY_BIND" != "::1" ]]; then
+  echo "  proxy   ${PROXY_BIND}:${PROXY_PORT} is reachable beyond this machine (open proxy, no auth)."
+  echo "          Use it only on a hotspot or cable with the two demo laptops. Stop the demo to close it."
+fi
 echo "  iface   ${IFACE}   (set IFACE=eth0 only if the relay is not on 127.0.0.1)"
 echo "Ctrl+C stops the relay, the client, tshark, and the dashboard."
 echo

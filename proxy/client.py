@@ -25,6 +25,7 @@ from pathlib import Path
 from proxy.browser_proxy import handle_browser
 from proxy.certs import ensure_certs
 from proxy.defenses import Defense, list_modes, require_implemented
+from proxy.exposure import warn_if_exposed
 from proxy.framing import F_CONTROL, F_DATA, Frame, control_body, make_data, parse_control, parse_data
 from proxy.tunnel import LiveLog, Tunnel
 
@@ -485,6 +486,8 @@ def main() -> None:
     relay = _parse_hostport(args.relay)
     control = _parse_hostport(args.control)
     live = LiveLog(Path(args.live_log))
+    # Opt-in exposure for the two-laptop demo. The default --listen stays 127.0.0.1.
+    warn_if_exposed(listen[0], listen[1])
 
     async def run() -> None:
         _client, proxy, control_server, task = await serve_client(
