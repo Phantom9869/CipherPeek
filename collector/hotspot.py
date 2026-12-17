@@ -145,11 +145,11 @@ def write_trace(path: Path | str, rows: list[tuple[float, int, int]], meta: dict
 
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w") as handle:
+    with path.open("w", encoding="utf-8") as handle:
         handle.write("ts,direction,length\n")
         for ts, direction, length in rows:
             handle.write(f"{ts:.6f},{int(direction)},{int(length)}\n")
-    path.with_suffix(".meta.json").write_text(json.dumps(meta, indent=2) + "\n")
+    path.with_suffix(".meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     return path
 
 

@@ -124,7 +124,7 @@ def main() -> None:
     try:
         while True:
             if path.exists():
-                count = sum(1 for line in path.read_text().splitlines() if line and not line.startswith("ts"))
+                count = sum(1 for line in path.read_text(encoding="utf-8").splitlines() if line and not line.startswith("ts"))
                 if count != last:
                     last = count
                     guesses = score_file(bundle, path, args.window, args.k, args.since, args.until)

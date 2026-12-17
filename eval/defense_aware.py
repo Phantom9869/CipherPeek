@@ -290,7 +290,7 @@ def _report(
         "modes": rows,
     }
     results_path.parent.mkdir(parents=True, exist_ok=True)
-    results_path.write_text(json.dumps(document, indent=2) + "\n")
+    results_path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
     _plot(rows, plot_dir / "defense_aware.png")
     print(json.dumps(document, indent=2))
     return document
@@ -360,7 +360,7 @@ def main() -> None:
         document = run_simulated(Path(args.simulate), Path(args.results), Path(args.plots))
     copy = Path(args.plots) / "defense_aware.json"
     if copy.resolve() != Path(args.results).resolve():
-        copy.write_text(json.dumps(document, indent=2) + "\n")
+        copy.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -153,7 +153,7 @@ def capture_visit(url: str, iface: str, client_ip: str, tunnel_port: int, proxy_
 
 def load_sites(path: Path, only: list[str] | None) -> list[str]:
     sites = []
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
             continue
@@ -186,7 +186,7 @@ def _ensure_relay_cert(root: Path, relay_ip: str) -> None:
 
 def _start_relay(root: Path, relay_ip: str, port: int, ns: str, log_path: Path) -> subprocess.Popen[str]:
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    handle = log_path.open("w")
+    handle = log_path.open("w", encoding="utf-8")
     return subprocess.Popen(
         [
             "sudo",
@@ -211,7 +211,7 @@ def _start_relay(root: Path, relay_ip: str, port: int, ns: str, log_path: Path) 
 
 
 def _start_client(root: Path, relay_ip: str, relay_port: int, proxy_port: int, log_path: Path) -> subprocess.Popen[str]:
-    handle = log_path.open("w")
+    handle = log_path.open("w", encoding="utf-8")
     return subprocess.Popen(
         [
             sys.executable,
@@ -312,7 +312,22 @@ def run(args: argparse.Namespace) -> None:
         _stop(relay)
 
 
+
+LINUX_ONLY_HELP = (
+    "veth round evaluation requires Linux network namespaces (ip netns / ethtool) "
+    "and is not available on {system}. Use the dashboard replay demo, or run this on Linux/WSL."
+)
+
+
+def require_linux() -> None:
+    """Exit early on macOS and other non-Linux systems, before any netns command."""
+
+    if not sys.platform.startswith("linux"):
+        raise SystemExit(LINUX_ONLY_HELP.format(system=sys.platform))
+
+
 def main() -> None:
+    require_linux()
     parser = argparse.ArgumentParser(description="Collect veth tunnel rounds")
     parser.add_argument("--root", default=".")
     parser.add_argument("--sites", default="collector/sites.txt")

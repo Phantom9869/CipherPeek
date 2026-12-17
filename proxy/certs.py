@@ -11,9 +11,28 @@ both sides at the new files.
 
 from __future__ import annotations
 
-import fcntl
 import subprocess
+import sys
 from pathlib import Path
+
+
+def _lock_exclusive(handle) -> None:
+    """Block until this process holds an exclusive lock on the open file.
+
+    ``fcntl`` exists only on Unix (Linux, macOS). Windows has ``msvcrt``.
+    Importing either lazily keeps ``proxy.certs`` importable everywhere.
+    """
+
+    if sys.platform == "win32":
+        import msvcrt
+
+        handle.seek(0)
+        # LK_LOCK retries for about 10 seconds, then raises OSError.
+        msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+    else:
+        import fcntl
+
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
 
 
 def ensure_certs(
@@ -37,7 +56,7 @@ def ensure_certs(
     sans = [_check_san(item) for item in (extra_sans or [])]
     lock_path = directory / ".gen.lock"
     with lock_path.open("a") as lock:
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        _lock_exclusive(lock)
         if cert.exists() and key.exists() and not force:
             if sans:
                 raise RuntimeError("certs/ already exists. Re-run with --force to add a SAN.")

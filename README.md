@@ -16,6 +16,7 @@ Even when web traffic is encrypted with HTTPS/TLS or carried inside a VPN-style 
 - [How it works](#how-it-works)
 - [The Chameleon defense](#the-chameleon-defense)
 - [Architecture and ports](#architecture-and-ports)
+- [Install & run on your OS](#install--run-on-your-os)
 - [Quickstart](#quickstart)
 - [Results](#results)
 - [Latency](#latency)
@@ -101,6 +102,22 @@ flowchart LR
 | **8080** | FastAPI dashboard: guess, packet strip, Signal Equalizer, Visit box, mode toggle, results table. |
 
 The tunnel, collector, features, random-forest baseline, both defenses, and the defense-aware evaluation are all in the tree.
+
+## Install & run on your OS
+
+CipherPeek runs on Linux, macOS, and Windows, but not every part runs everywhere. Pick your system:
+
+| Your system | Instructions | Dashboard replay demo | Live tunnel demo (`scripts/demo.sh`) | veth evaluation | Hotspot capture |
+| --- | --- | --- | --- | --- | --- |
+| Linux / WSL2 Ubuntu | [docs/LINUX.md](docs/LINUX.md) | Yes | Yes | Yes | Analyse saved files only |
+| macOS | [docs/MACOS.md](docs/MACOS.md) | Yes | Intended, with Wireshark/tshark | No (Linux namespaces) | No (Windows capture) |
+| Windows (native, PowerShell) | [docs/WINDOWS.md](docs/WINDOWS.md) | Yes | Use WSL2 | No (Linux namespaces) | Yes (dumpcap/Npcap) |
+
+The **dashboard replay demo** is pure Python and needs no tshark, tunnel, or sudo on any of the three systems. It replays a saved capture through the Signal Equalizer.
+
+The macOS and native-Windows paths were made portable in the code and checked on Linux. They have **not** been run on a real Mac or Windows machine yet; please report any error you hit there.
+
+Use **Python 3.11** on macOS and Windows. `requirements.txt` pins `scikit-learn>=1.3,<1.8` because the committed `models/artifacts/model.joblib` is a scikit-learn 1.7 pickle, and a pickle from one scikit-learn version is not guaranteed to load on another.
 
 ## Quickstart
 
@@ -266,6 +283,7 @@ CSV header: \`ts,direction,length\`.
 - [DEMO.md](DEMO.md): one-command demo notes.
 - [RESULTS.md](RESULTS.md): full loopback results.
 - [docs/HOTSPOT_DEMO.md](docs/HOTSPOT_DEMO.md): Windows hotspot capture and WSL2 analysis.
+- [docs/LINUX.md](docs/LINUX.md), [docs/MACOS.md](docs/MACOS.md), [docs/WINDOWS.md](docs/WINDOWS.md): per-OS install and run instructions.
 - [docs/VETH_EVAL.md](docs/VETH_EVAL.md): veth capture and round hold-out.
 
 The game-plan PDF is the original brief. Its accuracy and overhead percentages are hypotheses; nothing in this repo measured them.

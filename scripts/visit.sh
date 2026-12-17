@@ -5,6 +5,20 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# Prefer the repo venv, like scripts/demo.sh, so a Mac without a system
+# "python3" on PATH still works once .venv exists.
+if [[ -n "${PYTHON:-}" ]]; then
+  PY="$PYTHON"
+elif [[ -x .venv/bin/python ]]; then
+  PY=.venv/bin/python
+else
+  PY="python3"
+fi
+if ! command -v "$PY" >/dev/null 2>&1; then
+  echo "${PY} was not found. Create the venv first: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt" >&2
+  exit 1
+fi
+
 site="${1:-example.com}"
 if [[ -f var/demo.env ]]; then
   # shellcheck disable=SC1091
@@ -16,7 +30,7 @@ case "$site" in
     echo "example.com checks the tunnel. It is not one of the 15 trained sites, so the guess cannot be example.com."
     ;;
 esac
-payload="$(python3 -c 'import json,sys; print(json.dumps({"url": sys.argv[1]}))' "$site")"
+payload="$("$PY" -c 'import json,sys; print(json.dumps({"url": sys.argv[1]}))' "$site")"
 
 echo "visiting ${site}"
 curl -fsS -X POST "${base}/api/visit" \
@@ -27,7 +41,7 @@ echo
 last=""
 for _ in $(seq 1 90); do
   body="$(curl -fsS "${base}/api/visit")"
-  status="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["visit"]["status"])' <<<"$body")"
+  status="$("$PY" -c 'import json,sys; print(json.load(sys.stdin)["visit"]["status"])' <<<"$body")"
   if [[ "$body" != "$last" ]]; then
     echo "$body"
     last="$body"

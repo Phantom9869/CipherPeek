@@ -366,7 +366,7 @@ def main() -> None:
     }
     path = Path(args.out)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2) + "\n")
+    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: payload[k] for k in ("dataset", "fixed_forest", "searched_forest", "shuffled_label_fixed_forest", "bytes_only_fixed_forest")}, indent=2))
 
 

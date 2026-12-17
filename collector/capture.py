@@ -65,6 +65,10 @@ Then confirm the interface list with:  dumpcap -D
 Use --iface lo for a relay on 127.0.0.1. If lo shows nothing, try --iface any.
 
 Capture the tunnel port (default 9051), not the browser proxy port (9050).
+
+On macOS there is no setcap. Install Wireshark (brew install --cask wireshark),
+which installs the ChmodBPF helper so members of the access_bpf group can
+capture, then log out and back in. Loopback is lo0 on macOS, not lo.
 """
 
 
@@ -76,7 +80,7 @@ def load_sites(path: Path, limit: int | None) -> list[str]:
     """Return site lines with comments removed."""
 
     sites = []
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
             continue
@@ -178,7 +182,7 @@ def visit_done(directory: Path, visit: int, min_packets: int = 5) -> bool:
     if not path.exists():
         return False
     rows = 0
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if line and not line.startswith("ts"):
             rows += 1
             if rows >= min_packets:
@@ -313,7 +317,8 @@ async def browse(url: str, proxy_port: int) -> None:
     A new context has an empty HTTP cache and an empty cookie jar. Closing
     it before the next visit is what "clear the cache" means here. Chromium
     is launched with ``--no-sandbox`` because headless Chrome in WSL and in
-    many lab VMs refuses to start otherwise. This browser is a collector,
+    many lab VMs refuses to start otherwise. The flag is accepted on macOS
+    too, where it is not needed. This browser is a collector,
     not the browser you use for anything else.
     """
 
@@ -348,7 +353,7 @@ def save_trace(directory: Path, visit: int, rows: list[tuple[float, int, int]], 
     directory.mkdir(parents=True, exist_ok=True)
     stem = f"{visit:03d}"
     csv_path = directory / f"{stem}.csv"
-    with csv_path.open("w") as handle:
+    with csv_path.open("w", encoding="utf-8") as handle:
         handle.write("ts,direction,length\n")
         for ts, direction, length in rows:
             handle.write(f"{ts:.6f},{direction},{length}\n")
@@ -359,7 +364,7 @@ def save_trace(directory: Path, visit: int, rows: list[tuple[float, int, int]], 
         length=np.array([row[2] for row in rows], dtype=np.int32),
         label=np.array(meta["label"]),
     )
-    (directory / f"{stem}.meta.json").write_text(json.dumps(meta, indent=2) + "\n")
+    (directory / f"{stem}.meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     return csv_path
 
 

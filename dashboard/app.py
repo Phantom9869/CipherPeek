@@ -409,7 +409,7 @@ def _read_results() -> dict:
     if not RESULTS.exists():
         return {"note": "No results/latest.json yet.", "modes": []}
     try:
-        return json.loads(RESULTS.read_text())
+        return json.loads(RESULTS.read_text(encoding="utf-8"))
     except json.JSONDecodeError:
         return {"note": "results/latest.json is not valid JSON.", "modes": []}
 

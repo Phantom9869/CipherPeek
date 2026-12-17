@@ -26,7 +26,15 @@ RELAY_PORT="${CIPHERPEEK_RELAY_PORT:-9051}"
 CONTROL_PORT="${CIPHERPEEK_CONTROL_PORT:-9052}"
 DASH_HOST="${CIPHERPEEK_DASHBOARD_HOST:-127.0.0.1}"
 DASH_PORT="${CIPHERPEEK_DASHBOARD_PORT:-8080}"
-IFACE="${IFACE:-lo}"
+OS="$(uname -s)"
+# Loopback is "lo" on Linux and "lo0" on macOS. An explicit IFACE always wins.
+if [[ -z "${IFACE:-}" ]]; then
+  if [[ "$OS" == "Darwin" ]]; then
+    IFACE="lo0"
+  else
+    IFACE="lo"
+  fi
+fi
 
 # Health checks dial a real address. 0.0.0.0 is only a bind address.
 check_host() {
@@ -76,6 +84,37 @@ for spec in "${RELAY_CHECK}:${PROXY_PORT}" "${RELAY_CHECK}:${RELAY_PORT}" "${REL
     exit 1
   fi
 done
+
+# Git Bash / MSYS on Windows is not the supported path; the bash demo is for Linux, WSL2, and macOS.
+case "$OS" in
+  MINGW*|MSYS*|CYGWIN*)
+    echo "note: ${OS} detected. The bash tunnel demo is supported on Linux, WSL2, and macOS."
+    echo "      On Windows, run the dashboard replay demo in PowerShell (docs/WINDOWS.md), or use WSL2 (docs/LINUX.md)."
+    ;;
+esac
+
+# Live capture needs tshark. Fail early with an install hint, not a cryptic log.
+if ! command -v tshark >/dev/null 2>&1; then
+  echo "tshark was not found. The live demo captures the tunnel with it." >&2
+  if [[ "$OS" == "Darwin" ]]; then
+    echo "On macOS install Wireshark (it includes tshark and the ChmodBPF helper):" >&2
+    echo "    brew install --cask wireshark" >&2
+    echo "Then open a new terminal so tshark is on PATH, or add /Applications/Wireshark.app/Contents/MacOS." >&2
+  else
+    echo "On Ubuntu or WSL2:  sudo apt install tshark" >&2
+  fi
+  echo "To watch the dashboard without tshark, use the replay demo instead (see README 'Install & run on your OS')." >&2
+  exit 1
+fi
+
+if [[ "$OS" == "Darwin" ]]; then
+  # macOS has no setcap. Loopback capture goes through /dev/bpf, which the
+  # Wireshark installer's ChmodBPF helper opens to the access_bpf group.
+  if [[ ! -r /dev/bpf0 ]]; then
+    echo "note: /dev/bpf0 is not readable by this user. If tshark reports a permission error,"
+    echo "      install Wireshark with 'brew install --cask wireshark' (ChmodBPF), then log out and back in."
+  fi
+fi
 
 if [[ ! -f models/artifacts/model.joblib ]]; then
   echo "No model at models/artifacts/model.joblib. The page will come up, but the guess stays empty until you train."

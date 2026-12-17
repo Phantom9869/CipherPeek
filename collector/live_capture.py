@@ -73,7 +73,7 @@ def stream(iface: str, tunnel_port: int, out: Path) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     assert proc.stdout is not None
     try:
-        with out.open("w", buffering=1) as handle:
+        with out.open("w", buffering=1, encoding="utf-8") as handle:
             handle.write("ts,direction,length\n")
             for line in proc.stdout:
                 for ts, direction, length in parse_tshark(line, tunnel_port):

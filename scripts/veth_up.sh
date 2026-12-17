@@ -4,6 +4,13 @@
 # Needs root. Idempotent. Does not start the proxy.
 set -euo pipefail
 
+# Linux network namespaces have no macOS equivalent. Stop before touching sudo.
+if [[ "$(uname -s)" != "Linux" ]]; then
+  echo "veth round evaluation requires Linux network namespaces (ip netns / ethtool) and is not available on $(uname -s)." >&2
+  echo "Use the dashboard replay demo, or run this on Linux/WSL. See docs/MACOS.md and docs/WINDOWS.md." >&2
+  exit 1
+fi
+
 NS="${CIPHERPEEK_NS:-cp-relay}"
 HOST_IF="${CIPHERPEEK_VETH_HOST:-veth-host}"
 RELAY_IF="${CIPHERPEEK_VETH_RELAY:-veth-relay}"

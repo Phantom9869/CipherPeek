@@ -35,7 +35,7 @@ class LiveLog:
 
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        self._file = path.open("w", buffering=1)
+        self._file = path.open("w", buffering=1, encoding="utf-8")
         self._file.write("ts,direction,length\n")
         self.path = path
 

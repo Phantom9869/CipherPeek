@@ -158,7 +158,7 @@ def update_results(path: Path, mode_row: dict[str, object]) -> None:
 
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
-        document = json.loads(path.read_text())
+        document = json.loads(path.read_text(encoding="utf-8"))
     else:
         document = {"note": _NOTE, "modes": _empty_modes()}
     document["note"] = _NOTE
@@ -171,7 +171,7 @@ def update_results(path: Path, mode_row: dict[str, object]) -> None:
             break
     else:
         modes.insert(0, mode_row)
-    path.write_text(json.dumps(document, indent=2) + "\n")
+    path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
 
 
 def _empty_modes() -> list[dict[str, object]]:
@@ -260,7 +260,7 @@ def train(traces: Path, out_dir: Path, results: Path) -> dict[str, object]:
         "xgboost_accuracy": None if xgb is None else xgb["accuracy"],
     }
     metrics = {"note": _NOTE, "mode0": row, "per_site": dict(counts)}
-    (out_dir / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
+    (out_dir / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
     update_results(results, row)
     print(json.dumps(row, indent=2))
     return row

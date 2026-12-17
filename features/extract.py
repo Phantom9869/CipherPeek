@@ -55,7 +55,7 @@ def load_trace(path: Path | str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     ts: list[float] = []
     direction: list[int] = []
     length: list[int] = []
-    for line in Path(path).read_text().splitlines():
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if not line or line.startswith("ts"):
             continue
