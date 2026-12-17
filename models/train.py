@@ -13,7 +13,7 @@ score of that saved model.
 
 A run with fewer than 30 traces, or fewer than 5 per site, is marked
 ``unreliable``. The number still proves the pipeline. It is not a
-measurement you should quote at the expo.
+reliable accuracy measurement.
 
 XGBoost is used as a second model when the ``xgboost`` package imports.
 The saved artifact stays a random forest, which has no extra dependency.

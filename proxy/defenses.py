@@ -6,7 +6,7 @@ Do not shape them again.
 
 Mode 0 is pass-through. Mode 1 pads to a fixed bucket and can emit
 constant-rate dummies. Mode 2 is Chameleon-style many-to-many morphing.
-READ_FIRST.md explains both algorithms, including what was simplified.
+docs/DEFENSES.md explains both algorithms, including what was simplified.
 
 A mode change builds a *new* instance. Keep per-flow state on ``self``.
 """
@@ -173,7 +173,7 @@ class ChameleonMorphing(Defense):
     what makes a short page look like the template instead of like itself.
 
     An earlier cut-off version only reshaped packets while real bytes
-    lasted, so packet count still identified the site. READ_FIRST.md
+    lasted, so packet count still identified the site. docs/DEFENSES.md
     records that comparison.
     """
 

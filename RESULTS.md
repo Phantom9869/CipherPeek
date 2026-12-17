@@ -57,8 +57,8 @@ On the same 450 visits, retrained accuracy went to 0.987, zero-shot to 0.649, ba
 
 A separate probe, not shipped as the defense: total bytes alone score 0.980. Quantizing every packet to 1400 bytes, which keeps volume, still scores 0.987. Padding every trace up to 2 MB and imposing one direction pattern drops accuracy to 0.669, with a mean bandwidth overhead of 8.1 (median 0.09, because the small sites pay almost all of it). That overhead is not sensible, so it is not the mode-2 implementation.
 
-## How to read this at the expo
+## How to read these numbers
 
 The live page's guess is the mode-0 model (zero-shot when a defense is on). The Retrained column is the defense-aware number.
 
-Mode 0 on this set is a real leak: a retrained forest is about 99% accurate, and so is a model that sees only total bytes. Mode 1 and mode 2 both drop the zero-shot number and do not survive retraining, at overheads of roughly 0.3 to 1.0 in bandwidth. Say that the sample is closed-world, collected on loopback, and that a NIC capture is future work. Do not claim that Chameleon held against a retrained attacker. That is not what this run measured.
+Mode 0 on this set is a real leak: a retrained forest is about 99% accurate, and so is a model that sees only total bytes. Mode 1 and mode 2 both drop the zero-shot number and do not survive retraining, at overheads of roughly 0.3 to 1.0 in bandwidth. The sample is closed-world and collected on loopback; a NIC capture is future work. Chameleon did not hold against a retrained attacker in this run.

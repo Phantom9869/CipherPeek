@@ -27,6 +27,6 @@ Ports and the bind address are `CIPHERPEEK_BIND`, `CIPHERPEEK_PROXY_PORT`, `CIPH
 
 Logs, if something does not come up: `var/relay.log`, `var/client.log`, `var/sniff.log`, `var/dashboard.log`.
 
-The model on disk may be a small smoke test. If `results/latest.json` says `unreliable`, do not quote the accuracy on a slide. For the expo, train on a lab collection and leave that `model.joblib` in `models/artifacts/` before you start `demo.sh`.
+The model on disk may be a small smoke test. If `results/latest.json` says `unreliable`, treat the accuracy as a pipeline check, not a measurement. For a real run, train on a lab collection and leave that `model.joblib` in `models/artifacts/` before you start `demo.sh`.
 
 The mode buttons switch the live tunnel. Mode 1 pads to a fixed bucket. Mode 2 morphs toward a shared template. The page should keep working across the switch.

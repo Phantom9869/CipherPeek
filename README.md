@@ -65,7 +65,7 @@ The tunnel supports three modes, switchable from the dashboard without restartin
 | 1 | Naive padding | Pads packets to fixed size buckets and can add dummy packets. |
 | 2 | **Chameleon** | A cut-down Chameleon-style morphing defense. It reshapes the flow toward a template chosen from other sites' traces: sizes are clamped, unused template slots are filled with dummies, and bucket padding is applied after that. |
 
-The live dashboard always scores with the **mode-0 model**. So when a defense is on, the live guess is a **zero-shot** test: the old attacker looking at reshaped traffic. A **retrained** attacker is one who trains on traffic that already has the defense applied. On the measured sets, Chameleon lowers the zero-shot attacker's accuracy but **does not hold up against a retrained attacker** (see [Results](#results)). Mode 2 is a simplified version of Chameleon, not a reproduction of the paper's Tor experiment; [READ_FIRST.md](READ_FIRST.md) lists the simplifications.
+The live dashboard always scores with the **mode-0 model**. So when a defense is on, the live guess is a **zero-shot** test: the old attacker looking at reshaped traffic. A **retrained** attacker is one who trains on traffic that already has the defense applied. On the measured sets, Chameleon lowers the zero-shot attacker's accuracy but **does not hold up against a retrained attacker** (see [Results](#results)). Mode 2 is a simplified version of Chameleon, not a reproduction of the paper's Tor experiment; [docs/DEFENSES.md](docs/DEFENSES.md) lists the simplifications.
 
 <p align="center">
   <img src="docs/images/defense_effect.png" alt="Defense-aware accuracy and bandwidth overhead for passthrough, naive padding, and chameleon" width="760">
@@ -295,7 +295,7 @@ CSV header: `ts,direction,length`.
 
 ## More docs
 
-- [READ_FIRST.md](READ_FIRST.md): reading order, and how modes 1 and 2 work.
+- [docs/DEFENSES.md](docs/DEFENSES.md): how the tunnel and modes 1 and 2 work, and what was simplified.
 - [DEMO.md](DEMO.md): one-command demo notes.
 - [RESULTS.md](RESULTS.md): full loopback results.
 - [docs/HOTSPOT_DEMO.md](docs/HOTSPOT_DEMO.md): Windows hotspot capture and WSL2 analysis.

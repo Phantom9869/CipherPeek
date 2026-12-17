@@ -1,52 +1,16 @@
-# Read this first
+# How CipherPeek works
 
-You have about 45 minutes for a first pass over the code. The defenses and the defense-aware eval are already implemented. The section at the bottom is how to study them before the finale on 18 Dec. The Windows hotspot runbook is [docs/HOTSPOT_DEMO.md](docs/HOTSPOT_DEMO.md).
-
-The game-plan PDF is the original pitch. Its accuracy numbers and overhead ranges are hypotheses. Do not copy them into the dashboard, the README, or a slide as if this repo had produced them. When you have measurements, write those, and say how many traces they came from.
-
-Run commands from the repo root. `README.md` has the install and the `make` targets. This file is the map.
+The tunnel, the observer, and the two defenses (modes 1 and 2), with what was simplified and what the 15-site run measured.
 
 ## How the pieces fit
 
 A browser connects to `127.0.0.1:9050`. The client proxy opens one TLS connection to the relay on `127.0.0.1:9051` and multiplexes many browser sockets onto it as numbered streams. Each website request is one stream: a CONTROL `OPEN`, then DATA frames both ways, then `CLOSE`. DUMMY frames are padding or chaff. The receiver throws them away.
 
-Both processes run `Defense.transform` on frames they are about to send. Mode 0 returns the frame unchanged. Mode 1 and mode 2 are implemented; the section at the bottom is how they work. The dashboard talks to port 9052, which forwards a MODE control frame so the relay switches on the same TLS session.
+Both processes run `Defense.transform` on frames they are about to send. Mode 0 returns the frame unchanged. Mode 1 and mode 2 are implemented; the sections below explain how they work. The dashboard talks to port 9052, which forwards a MODE control frame so the relay switches on the same TLS session.
 
 The observer does not see frames. They see TCP packets on port 9051. `collector/capture.py` records one CSV per visit. `collector/live_capture.py` appends the same columns to `var/live_packets.csv` for the page. The dashboard scores only the packets from the visit you trigger, so two sites do not get mixed into one guess. `var/live_trace.csv` is still written: it is the proxy's frame sizes, for when you are debugging padding. It is a different series. Do not train on it.
 
-## Reading order
-
-Skim each module docstring, then the functions named below. The SOCKS and tshark details are ordinary parsing; read them when you change them, not before you understand the tunnel.
-
-1. `proxy/framing.py` (about 8 minutes). This is the contract. `encode` / `FrameDecoder.feed` put a 4-byte length in front of each frame so a TCP read can contain half a frame or several frames. `make_data` / `parse_data` are the padding hook: the first two body bytes are the real length, and bytes after that are ignored. `make_dummy` builds a frame the peer will drop. CONTROL text is `verb\narg\narg` via `control_body`.
-
-2. `proxy/defenses.py` (about 8 minutes). Read `Defense`, then `NoDefense`, then `NaivePadding._pad` and `ChameleonMorphing._maybe_choose` / `_shape`. `proxy/candidates.py` is the HiLoD pool.
-
-3. `proxy/radix_trie.py` (about 4 minutes). `insert` and `match`. Edges are runs of +1/-1. `match` returns every template id that starts with the prefix.
-
-4. `proxy/tunnel.py` (about 5 minutes). `send` holds a lock, applies `transform`, sleeps for `delay_seconds`, writes bytes. `recv_loop` logs every frame, skips DUMMY, and hands you the rest. A delay stalls every stream, because the lock is shared. That is intentional and easy to forget.
-
-5. `proxy/relay.py` (about 6 minutes). `handle_tunnel` is the whole exit. OPEN becomes `asyncio.open_connection`. DATA is written to that socket. Bytes coming back become DATA frames. MODE calls `require_implemented` and answers MODE_OK or MODE_FAIL. Each connection gets its own defense instance.
-
-6. `proxy/client.py` (about 10 minutes). `Stream` is one browser socket. `connect_forever` redials the relay and sends the current mode. `open_stream` / `pump_upload` move bytes. `switch_mode` is what port 9052 calls. `start()` on a stream is delayed until after the SOCKS or CONNECT success line, so downloaded bytes cannot overtake that line.
-
-7. `proxy/browser_proxy.py` (about 5 minutes). You need this only to see where a browser socket becomes a stream. HTTP absolute-form requests are rewritten to origin-form and forced to `Connection: close`, so one proxy connection is one origin response. HTTPS is CONNECT, and the bytes after the 200 are an opaque pipe (that pipe is the real site's TLS).
-
-8. `collector/capture.py` and `collector/live_capture.py` (about 6 minutes). `run` is the overnight collector: 15 sites by 30 visits, and `visit_done` skips a CSV that already has packets. `--lab` refuses `lo` and writes `data/traces/lab`. `live_capture.py` is the same tshark fields, one growing file, which is what the page scores. `DEMO.md` is the presenter script. `--tunnel-port` must stay 9051.
-
-9. `features/extract.py` (about 5 minutes). `extract_features` is the whole vector. The names are the API. The comments name k-fingerprinting (Hayes and Danezis, USENIX Security 2016) and CUMUL (Panchenko et al., NDSS 2016). This is the same families, not a full reproduction of either paper. Add features here if you want them, then retrain. `infer_live.py` refuses a model whose feature list does not match.
-
-10. `eval/overhead.py` (about 3 minutes). Two functions, `bandwidth_overhead` and `time_overhead`. Ratios, not percentages. `overhead_from_traces` pairs one raw visit with one defended visit.
-
-11. `models/train.py` and `models/infer_live.py` (about 6 minutes). `load_dataset` uses the parent directory as the label. The saved forest is fit on every row so the live page has a model. The accuracy in `results/latest.json` is cross-validated, and small runs set `unreliable` to true. `classify_window` scores a trace. `rows_between` is how a visit is cut out of the live CSV. Point both at tshark files, not the frame log.
-
-12. `eval/defense_aware.py` (about 4 minutes). `simulate_visit` replays a trace through the defense classes. `run_simulated` is the offline path. `run_live` reads real `mode0`/`mode1`/`mode2` captures. `source` in the JSON says which one you ran.
-
-13. `dashboard/app.py` and `dashboard/static/index.html` (about 6 minutes). The page tails `var/live_packets.csv`, scores the open visit, and proxies `/api/mode` to port 9052. `POST /api/visit` is the Visit button and `scripts/visit.sh`. The strip is Chart.js when the CDN loads, and plain divs when it does not.
-
-Tests in `tests/` are the executable version of the contracts: frames round-trip, a dummy is dropped, a local `http.server` page comes back through both the HTTP proxy and SOCKS, features match a hand-built trace, overhead matches the formulas, and a tiny synthetic training run separates two obvious classes.
-
-## HOW THE RESEARCH PARTS WORK
+## The defenses
 
 The paper is Cui et al., "Chameleon: Robust Defense Against Tor Website Fingerprinting via Many-to-Many Traffic Morphing", arXiv:2608.20160. It is a Tor pluggable-transport paper. This tunnel is not Tor. The notes below say where the code follows the paper and where it does not. Do not quote the paper's accuracy or overhead numbers as if they were measured here.
 
@@ -99,19 +63,8 @@ The client sends `CONTROL TARGET <id>` on the tunnel. The relay's `set_target` k
 
 For each mode the script trains a new forest on that mode and cross-validates it. That is the retrained attacker. It also scores the mode-0 forest on the defended traces without retraining. That is zero-shot, stored as `zero_shot_accuracy` and mentioned in `detail`. The dashboard's accuracy column is the retrained number. Overhead is the mean of `eval.overhead` against the paired mode-0 visit.
 
-A row with `unreliable: true`, or a `detail` that says the set is too small, is a pipeline check. It is not a result. The game-plan PDF's percentages are not a substitute.
+A row with `unreliable: true`, or a `detail` that says the set is too small, is a pipeline check. It is not a result.
 
-### Questions a judge may ask
-
-Why doesn't DNS or SNI already name the site? On a normal HTTPS connection, yes. Here the browser only talks to 127.0.0.1:9050, and the capture is filtered to the tunnel port 9051. The hostname is inside the TLS tunnel. Someone watching every interface on this laptop can still see the relay's exit. Say that.
-
-Why doesn't padding stop the attack? Fixed buckets and steady dummies can leave the order of bursts and the rough timing in place. An attacker who retrains on padded traces is learning that new shape. Whether it works is an empirical question on a real dataset. A handful of loopback traces does not answer it.
-
-How do the two ends pick the same template? The client picks from the trie and sends `TARGET` inside the tunnel. The observer's capture has no verb, only lengths. The paper uses dummy counts for the same job because a Tor bridge cannot add our control frame.
-
-Is the overhead practical? Read the bandwidth and time columns and the `n_traces` next to them. If the flag says unreliable, say the sample is too small and what you would collect on the lab network.
-
-Why would Barracuda care? Most enterprise traffic is encrypted. Metadata still leaks which site a session was. The product story is what an on-path observer can learn, and what it costs to reduce that.
 
 ### What the 15-site run showed
 
@@ -136,8 +89,4 @@ Live captures through the proxy, mode 1 and mode 2 at 15 × 8 visits (120 traces
 | 1 live | 1.000 | 0.608 | 1.03 | 1.61 | 120 |
 | 2 live | 0.983 | 0.683 | 0.35 | 0.22 | 120 |
 
-Zero-shot falls and retraining brings it back. That is the result. It is not the PDF's hypothesis that mode 2 stays low after retraining. Do not put the PDF's percentages on a slide.
-
-### Before the lab
-
-Recollect on the network you will demo. `make lab IFACE=...` if the relay is not on 127.0.0.1, otherwise capture `lo` into `data/traces/lab`, and train that directory. Do not merge it with a home loopback set. Rehearse mode 0, then mode 1 with the retrained number, then mode 2 with the retrained number and the overhead. If a beat is weak, say what you measured.
+Zero-shot falls and retraining brings it back. That is the result. Mode 2 does not stay low after retraining.
