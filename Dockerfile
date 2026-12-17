@@ -32,6 +32,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
+# A Windows checkout (git autocrlf) can rewrite shell scripts to CRLF,
+# which breaks the entrypoint shebang. Strip CR so the image always works.
+RUN find /app -type f -name '*.sh' -exec sed -i 's/\r$//' {} +
+
 RUN useradd --create-home --uid 10001 cipherpeek \
     && mkdir -p /app/var /app/certs \
     && chown -R cipherpeek:cipherpeek /app/var /app/certs \
