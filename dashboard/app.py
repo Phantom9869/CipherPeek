@@ -27,6 +27,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
 from collector.capture import browse, site_url
+from dashboard.replay import reveal_times
 from models.infer_live import classify_window, load_model
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,8 +37,11 @@ MODEL = ROOT / "models" / "artifacts" / "model.joblib"
 STATIC = Path(__file__).resolve().parent / "static" / "index.html"
 CONTROL = os.environ.get("CIPHERPEEK_CONTROL", "127.0.0.1:9052")
 PROXY_PORT = int(os.environ.get("CIPHERPEEK_PROXY", "9050"))
-# A guess needs a handful of packets. Fewer than this stays "still collecting".
-MIN_PACKETS = 8
+# Score from the first packet so the race can move as the trace grows.
+MIN_PACKETS = 1
+RACE_K = 5
+# WebSocket push cadence while a visit or a replay is on screen.
+TICK_SECONDS = 0.25
 
 app = FastAPI(title="CipherPeek")
 _model_cache: dict[str, object] = {"mtime": None, "bundle": None}
@@ -51,6 +55,15 @@ _visit: dict[str, object] = {
     "error": "",
 }
 _visit_task: asyncio.Task[None] | None = None
+_replay_task: asyncio.Task[None] | None = None
+# A pcap replay replaces the live window until the next visit.
+_replay: dict[str, object] = {
+    "token": 0,
+    "status": "idle",
+    "rows": [],
+    "shown": 0,
+    "source": "",
+}
 
 
 class ModeIn(BaseModel):
@@ -59,6 +72,14 @@ class ModeIn(BaseModel):
 
 class VisitIn(BaseModel):
     url: str
+
+
+class ReplayIn(BaseModel):
+    pcap: str | None = None
+    client_ip: str | None = None
+    client_mac: str | None = None
+    rows: list[list[float]] | None = None
+    source: str | None = None
 
 
 @app.get("/")
@@ -104,9 +125,42 @@ async def api_visit(body: VisitIn) -> JSONResponse:
         return JSONResponse({"error": str(exc)}, status_code=400)
     if not host or any(ch.isspace() for ch in body.url):
         return JSONResponse({"error": "pass a host or a single url"}, status_code=400)
+    _cancel_replay()
     _visit.update({"status": "running", "url": url, "host": host, "t0": None, "t1": None, "error": ""})
     _visit_task = asyncio.create_task(_run_visit(url))
     return JSONResponse({"status": "running", "url": url, "host": host})
+
+
+@app.post("/api/replay")
+async def api_replay(body: ReplayIn) -> JSONResponse:
+    """Play a finished trace back, packet by packet, into the live race."""
+
+    global _replay_task
+    if _visit["status"] == "running":
+        return JSONResponse({"error": "a visit is already running"}, status_code=409)
+    try:
+        rows = _rows_for_replay(body)
+    except (OSError, ValueError) as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    if not rows:
+        return JSONResponse({"error": "the replay has no packets"}, status_code=400)
+    token = _arm_replay(rows, body.source or body.pcap or "replay")
+    _replay_task = asyncio.create_task(_play_replay(token))
+    return JSONResponse({"status": "running", "packets": len(rows), "source": _replay["source"]})
+
+
+@app.get("/api/replay")
+async def api_replay_status() -> JSONResponse:
+    rows = _replay["rows"]
+    total = len(rows) if isinstance(rows, list) else 0
+    return JSONResponse(
+        {
+            "status": _replay["status"],
+            "shown": _replay["shown"],
+            "packets": total,
+            "source": _replay["source"],
+        }
+    )
 
 
 @app.websocket("/ws")
@@ -115,7 +169,7 @@ async def ws(websocket: WebSocket) -> None:
     try:
         while True:
             await websocket.send_json(await snapshot())
-            await asyncio.sleep(0.5)
+            await asyncio.sleep(TICK_SECONDS)
     except WebSocketDisconnect:
         return
 
@@ -141,6 +195,87 @@ async def _run_visit(url: str) -> None:
         _visit["error"] = str(exc)
 
 
+def _cancel_replay() -> None:
+    _replay["token"] = int(_replay["token"]) + 1
+    _replay["status"] = "idle"
+    _replay["rows"] = []
+    _replay["shown"] = 0
+    _replay["source"] = ""
+
+
+def _arm_replay(rows: list[tuple[float, int, int]], source: str) -> int:
+    token = int(_replay["token"]) + 1
+    _replay["token"] = token
+    _replay["status"] = "running"
+    _replay["rows"] = rows
+    _replay["shown"] = 0
+    _replay["source"] = source
+    _visit.update({"status": "idle", "url": "", "host": "", "t0": None, "t1": None, "error": ""})
+    return token
+
+
+async def _play_replay(token: int) -> None:
+    rows = _replay["rows"]
+    if not isinstance(rows, list):
+        return
+    stamps = [float(row[0]) for row in rows]
+    reveal = reveal_times(stamps)
+    loop = asyncio.get_running_loop()
+    start = loop.time()
+    for index, when in enumerate(reveal):
+        if _replay["token"] != token:
+            return
+        delay = start + when - loop.time()
+        if delay > 0:
+            await asyncio.sleep(delay)
+        if _replay["token"] != token:
+            return
+        _replay["shown"] = index + 1
+    if _replay["token"] == token:
+        _replay["status"] = "done"
+        _replay["shown"] = len(rows)
+
+
+def _rows_for_replay(body: ReplayIn) -> list[tuple[float, int, int]]:
+    if body.rows:
+        parsed: list[tuple[float, int, int]] = []
+        for item in body.rows:
+            if len(item) != 3:
+                raise ValueError("each replay row is ts, direction, length")
+            parsed.append((float(item[0]), int(item[1]), int(item[2])))
+        parsed.sort()
+        return parsed
+    if not body.pcap:
+        raise ValueError("pass rows or a pcap path")
+    from collector.hotspot import select_client
+    from collector.pcap_parse import load_capture
+
+    packets, _backend = load_capture(body.pcap)
+    rows, _dropped = select_client(packets, body.client_ip, body.client_mac)
+    return rows
+
+
+def _replay_packets() -> list[dict[str, float | int]]:
+    rows = _replay["rows"]
+    shown = int(_replay["shown"])
+    if not isinstance(rows, list) or shown <= 0:
+        return []
+    visible = rows[:shown]
+    return [
+        {"ts": float(row[0]), "direction": int(row[1]), "length": int(row[2])}
+        for row in visible
+    ]
+
+
+def _replay_message() -> str:
+    rows = _replay["rows"]
+    total = len(rows) if isinstance(rows, list) else 0
+    shown = int(_replay["shown"])
+    if _replay["status"] == "done":
+        return f"Replay locked. {total} packets. Closed world: trained classes only."
+    return f"Replaying {shown} of {total} packets. Closed world: trained classes only."
+
+
 async def snapshot() -> dict[str, object]:
     """One console frame. The guess is the current visit's tunnel packets only."""
 
@@ -148,14 +283,21 @@ async def snapshot() -> dict[str, object]:
     recent = _tail_packets(PACKETS, limit=4000)
     t0 = _visit["t0"]
     t1 = _visit["t1"]
-    if isinstance(t0, float):
+    replaying = _replay["status"] in ("running", "done")
+    if replaying:
+        window = _replay_packets()
+        shown = window[-120:]
+        locked = _replay["status"] == "done"
+    elif isinstance(t0, float):
         window = [row for row in recent if row["ts"] >= t0 and (t1 is None or row["ts"] <= t1)]
         shown = window[-120:]
+        locked = _visit["status"] == "done"
     else:
         window = []
         shown = recent[-80:]
+        locked = False
     prediction: dict[str, object] | None = None
-    message = _status_message(window)
+    message = _replay_message() if replaying else _status_message(window)
     mode_num = mode_body.get("mode") if mode_status == 200 and isinstance(mode_body, dict) else None
     results = _read_results()
     if len(window) >= MIN_PACKETS:
@@ -164,8 +306,8 @@ async def snapshot() -> dict[str, object]:
             message = "No model yet. Run make train on tshark traces, then restart the dashboard."
         else:
             ts, direction, length = _columns(window)
-            guesses = classify_window(bundle, ts, direction, length, k=3)
-            prediction = {"top": guesses, "window": len(window)}
+            guesses = classify_window(bundle, ts, direction, length, k=RACE_K)
+            prediction = {"top": guesses, "window": len(window), "locked": locked}
     return {
         "proxy_up": mode_status == 200,
         "mode": mode_body if mode_status == 200 else None,

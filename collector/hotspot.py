@@ -26,8 +26,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import socket
 import struct
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -352,6 +355,32 @@ def _mac_bytes(mac: str) -> bytes:
     return bytes(int(part, 16) for part in normalize_mac(mac).split(":"))
 
 
+def push_replay(rows: list[tuple[float, int, int]], dashboard: str) -> None:
+    """Ask the dashboard to play ``rows`` into the top-5 race.
+
+    The one-shot JSON prediction is unchanged. If the page is down, say how
+    to score the file without the race.
+    """
+
+    payload = json.dumps({"rows": [[ts, direction, length] for ts, direction, length in rows]}).encode()
+    request = urllib.request.Request(
+        dashboard.rstrip("/") + "/api/replay",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=5) as response:
+            body = json.load(response)
+    except urllib.error.URLError as exc:
+        raise SystemExit(
+            f"dashboard replay failed ({exc}). "
+            "Start bash scripts/demo.sh and open the page, or rerun without --replay. "
+            "The trace CSV and the printed prediction are the fallback."
+        ) from exc
+    print(f"replaying {body.get('packets')} packets on {dashboard}", flush=True)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         description="Filter a hotspot pcap/pcapng to one device and score the trace"
@@ -363,6 +392,16 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--model", default="models/artifacts/model.joblib")
     parser.add_argument("--backend", choices=("auto", "tshark", "builtin"), default="auto")
     parser.add_argument("--no-predict", action="store_true", help="write the trace and stop")
+    parser.add_argument(
+        "--replay",
+        action="store_true",
+        help="stream the trace to the dashboard top-5 race, packet by packet",
+    )
+    parser.add_argument(
+        "--dashboard",
+        default=None,
+        help="dashboard base URL for --replay (default CIPHERPEEK_DASHBOARD or http://127.0.0.1:8080)",
+    )
     parser.add_argument(
         "--suggest-iface",
         metavar="IFACE",
@@ -399,6 +438,13 @@ def main(argv: list[str] | None = None) -> None:
     except (CaptureParseError, ValueError) as exc:
         raise SystemExit(str(exc)) from exc
     print(json.dumps(report, indent=2))
+    if args.replay and int(report["kept"]) > 0:
+        base = args.dashboard or os.environ.get("CIPHERPEEK_DASHBOARD", "http://127.0.0.1:8080")
+        from features.extract import load_trace
+
+        ts, direction, length = load_trace(args.out)
+        rows = [(float(a), int(b), int(c)) for a, b, c in zip(ts, direction, length)]
+        push_replay(rows, base)
     if report.get("prediction_error"):
         raise SystemExit(1)
     if int(report["kept"]) == 0:

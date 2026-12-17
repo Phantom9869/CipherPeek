@@ -121,7 +121,91 @@
     }
     th:first-child, td:first-child { text-align: left; }
     footer { color: var(--muted); padding: 16px 24px 28px; font-size: 14px; }
-    @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+    :root { view-transition-name: none; }
+    .race-panel {
+      padding: 8px 24px 24px;
+    }
+    .race-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 16px;
+    }
+    #race-state { margin: 0; font-size: 22px; color: var(--muted); }
+    #race-state.locked { color: var(--out); font-weight: 600; }
+    #race {
+      list-style: none;
+      margin: 12px 0 0;
+      padding: 0;
+      display: grid;
+      gap: 14px;
+    }
+    .race-row {
+      display: grid;
+      grid-template-columns: minmax(180px, 1.4fr) minmax(160px, 3fr) 5.5rem;
+      gap: 16px;
+      align-items: center;
+      view-transition-class: race-row;
+      view-transition-name: match-element;
+    }
+    .race-name, .race-pct {
+      font-size: 28px;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+    }
+    .race-name { overflow-wrap: anywhere; }
+    .race-pct { text-align: right; }
+    .race-row.leader .race-name,
+    .race-row.leader .race-pct { color: var(--out); }
+    progress.race-bar {
+      --progress-bar-fill: var(--in);
+      --progress-bar-radius: 2px;
+      appearance: none;
+      border: 0 solid;
+      overflow: clip;
+      inline-size: 100%;
+      block-size: 28px;
+      border-radius: var(--progress-bar-radius);
+      background: var(--line);
+    }
+    .race-row.leader progress.race-bar { --progress-bar-fill: var(--out); }
+    progress.race-bar::-webkit-progress-bar { background: transparent; }
+    progress.race-bar::-webkit-progress-value {
+      background: var(--progress-bar-fill);
+      border-radius: var(--progress-bar-radius);
+      transition: inline-size 0.3s ease-out;
+    }
+    progress.race-bar::-moz-progress-bar {
+      background: var(--progress-bar-fill);
+      border-radius: var(--progress-bar-radius);
+      transition: inline-size 0.3s ease-out;
+    }
+    .race-caption { color: var(--muted); margin: 12px 0 0; font-size: 16px; }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    ::view-transition { pointer-events: none; }
+    ::view-transition-group(.race-row) {
+      animation-duration: 0.35s;
+      animation-timing-function: ease-in-out;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { scroll-behavior: auto; }
+      ::view-transition-group(*),
+      ::view-transition-old(*),
+      ::view-transition-new(*) { animation: none; }
+      progress.race-bar::-webkit-progress-value,
+      progress.race-bar::-moz-progress-bar { transition: none; }
+    }
+    @media (max-width: 800px) {
+      .race-row { grid-template-columns: 1fr auto; }
+      .race-name { grid-column: 1 / -1; }
+    }
   </style>
 </head>
 <body>
@@ -159,6 +243,15 @@
       <p class="legend"><b class="out">positive / amber</b> client to relay · <b class="in">negative / teal</b> relay to client. tshark on port 9051, the same packet lengths the model was trained on.</p>
     </section>
   </main>
+  <section class="race-panel" aria-labelledby="race-heading">
+    <div class="race-head">
+      <h2 id="race-heading">Top 5</h2>
+      <p id="race-state">Waiting for packets</p>
+    </div>
+    <ol id="race"></ol>
+    <p class="race-caption">Closed world. These bars are trained classes only.</p>
+    <p id="race-status" class="visually-hidden" role="status"></p>
+  </section>
   <section>
     <table id="results">
       <caption id="results-note">Accuracy and overhead by mode.</caption>
@@ -194,6 +287,10 @@
     const siteInput = document.getElementById("site");
     let chart = null;
     let lastLabel = "";
+    let lastLeader = "";
+    let lastOrder = "";
+    let wasLocked = false;
+    const raceItems = new Map();
 
     function pct(value) {
       if (value === null || value === undefined) return "—";
@@ -278,6 +375,83 @@
       });
     }
 
+    function reorder(container, orderedNodes) {
+      orderedNodes.forEach(function (node) {
+        if (!node) return;
+        if (Object.hasOwn(Element.prototype, "moveBefore") && node.parentElement === container) {
+          try {
+            container.moveBefore(node, null);
+            return;
+          } catch (err) {
+            // A view transition can put a node in a hierarchy moveBefore rejects.
+          }
+        }
+        container.append(node);
+      });
+    }
+
+    function renderRace(prediction) {
+      const list = document.getElementById("race");
+      const state = document.getElementById("race-state");
+      const status = document.getElementById("race-status");
+      const top = prediction && prediction.top ? prediction.top.slice(0, 5) : [];
+      const locked = !!(prediction && prediction.locked);
+      state.textContent = locked ? "Locked" : (top.length ? "Scoring the packets so far" : "Waiting for packets");
+      state.className = locked ? "locked" : "";
+
+      function update() {
+        const wanted = new Set(top.map(function (row) { return row.label; }));
+        raceItems.forEach(function (node, label) {
+          if (!wanted.has(label)) {
+            node.remove();
+            raceItems.delete(label);
+          }
+        });
+        top.forEach(function (row, index) {
+          let li = raceItems.get(row.label);
+          if (!li) {
+            li = document.createElement("li");
+            li.className = "race-row";
+            const name = document.createElement("span");
+            name.className = "race-name";
+            const bar = document.createElement("progress");
+            bar.className = "race-bar";
+            bar.max = 1;
+            const pctEl = document.createElement("span");
+            pctEl.className = "race-pct";
+            li.append(name, bar, pctEl);
+            raceItems.set(row.label, li);
+          }
+          li.querySelector(".race-name").textContent = row.label;
+          const bar = li.querySelector("progress");
+          bar.value = Math.max(0, Math.min(1, Number(row.confidence) || 0));
+          bar.setAttribute("aria-label", row.label);
+          li.querySelector(".race-pct").textContent = ((Number(row.confidence) || 0) * 100).toFixed(1) + "%";
+          li.classList.toggle("leader", locked && index === 0);
+        });
+        reorder(list, top.map(function (row) { return raceItems.get(row.label); }));
+      }
+
+      const order = top.map(function (row) { return row.label; }).join("|");
+      const orderChanged = order !== lastOrder;
+      lastOrder = order;
+      if (orderChanged && list.startViewTransition) {
+        list.startViewTransition(update);
+      } else if (orderChanged && document.startViewTransition) {
+        document.startViewTransition(update);
+      } else {
+        update();
+      }
+
+      const leader = top[0] ? top[0].label : "";
+      if (leader && (leader !== lastLeader || (locked && !wasLocked))) {
+        status.textContent = locked ? ("Locked on " + leader) : ("Leading: " + leader);
+        lastLeader = leader;
+      }
+      if (!leader) lastLeader = "";
+      wasLocked = locked;
+    }
+
     function renderTable(results) {
       note.textContent = (results && results.note) || "Accuracy and overhead by mode.";
       tbody.replaceChildren();
@@ -316,6 +490,7 @@
       }
       scoreNote.textContent = msg.score_note || "";
       renderPrediction(msg.prediction, msg.message);
+      renderRace(msg.prediction);
       renderPackets(msg.packets || []);
       renderTable(msg.results || {});
     }

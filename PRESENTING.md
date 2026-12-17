@@ -38,7 +38,7 @@ bash scripts/demo.sh
 
 Leave it running. It starts the relay, the client, tshark on `lo`, and the page. Ctrl+C stops all four.
 
-Browser: the URL the script prints, by default http://127.0.0.1:8080. You should see "tunnel up" and mode 0 pressed. The table is retrained accuracy, zero-shot, overhead, and trace counts. The footer says the live guess is the mode-0 model.
+Browser: the URL the script prints, by default http://127.0.0.1:8080. You should see "tunnel up" and mode 0 pressed. The table is retrained accuracy, zero-shot, overhead, and trace counts. The footer says the live guess is the mode-0 model. Under the packet strip, Top 5 is a closed-world race: five trained classes, updated about four times a second as packets arrive, then marked Locked when the visit ends.
 
 Terminal B:
 
@@ -48,7 +48,7 @@ bash scripts/visit.sh en.wikipedia.org
 
 `en.wikipedia.org` is in the 15-site training set. `example.com` is not. A visit to `example.com` only proves the tunnel; the guess cannot be `example.com`.
 
-What this shows: the page names a site from packet time, direction, and length on port 9051. The bytes on that port are TLS. The hostname is not in the capture. Say the observer is passive and on-path on the tunnel, and that this is a closed world of 15 sites collected on loopback. Total bytes alone score 0.980 on that set, because the pages are very different sizes.
+What this shows: the page names a site from packet time, direction, and length on port 9051, and the Top 5 bars move while the page is still loading. The bytes on that port are TLS. The hostname is not in the capture. Say the observer is passive and on-path on the tunnel, and that this is a closed world of 15 sites collected on loopback. The race cannot name a site that was not trained. Total bytes alone score 0.980 on that set, because the pages are very different sizes.
 
 Wait until the visit status is done. Then click **2 Chameleon**. The button can take a moment the first time; it is loading the template pool, not hung. Visit the same site again:
 
@@ -67,7 +67,8 @@ Mode 1 (naive padding) is the same story with a smaller zero-shot drop. Use it i
 | `scripts/demo.sh` exits, `var/sniff.log` says permission | `sudo setcap cap_net_raw,cap_net_admin+eip "$(which dumpcap)"`, then start again. `lo` silent under WSL: `IFACE=any bash scripts/demo.sh`. |
 | A port is in use | Stop the other demo. Or set the `CIPHERPEEK_*_PORT` variables and start again. |
 | Visit ends in `error` | The site blocked headless Chromium, or it timed out. Try `github.com`, then `www.cloudflare.com`, then `www.mozilla.org`. All three are in the training set. |
-| Guess stays "—" | `models/artifacts/model.joblib` is missing, or the visit captured fewer than 8 packets. Check `var/sniff.log` and `var/live_packets.csv`. |
+| Guess stays "—" | `models/artifacts/model.joblib` is missing, or the visit captured no packets. Check `var/sniff.log` and `var/live_packets.csv`. |
+| Top 5 bars freeze or never move | Use the single guess and the numbered list above the race. Refresh the page. The visit command still prints the final JSON. |
 | Mode button shows an error | Read `var/client.log` and `var/relay.log`. The control port is 9052 unless you moved it. |
 | You cannot get a browser up | The table in `results/latest.json` and RESULTS.md is the measured before/after. Say you are showing the recorded loopback run, not a live visit. |
 | Page loads but the chart is empty bars | Chart.js comes from a CDN. The fallback is plain bars. Either is fine. |

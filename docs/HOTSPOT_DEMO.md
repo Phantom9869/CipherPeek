@@ -134,6 +134,19 @@ python -m collector.hotspot \
 
 That file is a nanosecond pcapng whose interface name is `Local Area Connection* 12`, with one other device mixed in and one frame stored at snaplen 96 whose on-wire length is 1500. The kept trace has four packets. The printed site is whatever the loopback model says. It is a chain check.
 
+To play that trace on the dashboard Top 5 race, start `bash scripts/demo.sh` (or the page on port 8080) and add `--replay`. Packets are fed over a few seconds. A capture shorter than six seconds is stretched so the bars are visible; longer captures follow their own timing, with any gap above 0.4 seconds shortened. The race is still only the trained classes.
+
+```bash
+python -m collector.hotspot \
+  --pcap data/samples/hotspot_one_client.pcapng \
+  --client-ip 192.168.137.42 \
+  --client-mac 02:11:22:33:44:55 \
+  --out var/hotspot_sample.csv \
+  --replay
+```
+
+The same flag works on a real Windows capture path (`/mnt/c/...`). If the bars do not move, rerun without `--replay` and read the printed JSON. The trace file is written either way.
+
 `make hotspot PCAP=data/samples/hotspot_one_client.pcapng IP=192.168.137.42 MAC=02:11:22:33:44:55` is the same command.
 
 ## 7. Calibrate on this setup, then retrain
