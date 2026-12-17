@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.mplconfig
+*.egg-info
+.coverage
+htmlcov
+# Runtime state and the locally generated tunnel key never go into the image.
+var
+certs
+shots

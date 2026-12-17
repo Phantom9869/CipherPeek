@@ -53,6 +53,10 @@ _visit: dict[str, object] = {
     "t0": None,
     "t1": None,
     "error": "",
+    # "dashboard": this page launched the browser, so the host is known.
+    # "external": someone else drove the visit (another laptop through the
+    # proxy). The dashboard does not know the site, so no correctness mark.
+    "origin": "",
 }
 _visit_task: asyncio.Task[None] | None = None
 _replay_task: asyncio.Task[None] | None = None
@@ -72,6 +76,10 @@ class ModeIn(BaseModel):
 
 class VisitIn(BaseModel):
     url: str
+
+
+class ObserveIn(BaseModel):
+    action: str
 
 
 class ReplayIn(BaseModel):
@@ -110,6 +118,7 @@ async def api_visit_status() -> JSONResponse:
             "prediction": snap["prediction"],
             "message": snap["message"],
             "score_note": snap["score_note"],
+            "truth": snap["truth"],
         }
     )
 
@@ -126,9 +135,46 @@ async def api_visit(body: VisitIn) -> JSONResponse:
     if not host or any(ch.isspace() for ch in body.url):
         return JSONResponse({"error": "pass a host or a single url"}, status_code=400)
     _cancel_replay()
-    _visit.update({"status": "running", "url": url, "host": host, "t0": None, "t1": None, "error": ""})
+    _visit.update(
+        {"status": "running", "url": url, "host": host, "t0": None, "t1": None, "error": "", "origin": "dashboard"}
+    )
     _visit_task = asyncio.create_task(_run_visit(url))
     return JSONResponse({"status": "running", "url": url, "host": host})
+
+
+@app.post("/api/observe")
+async def api_observe(body: ObserveIn) -> JSONResponse:
+    """Score a visit that another device drives through the proxy.
+
+    ``start`` opens the packet window now; ``stop`` closes it. The dashboard
+    never learns which site was opened, so it shows the guess with no
+    correctness mark. The presenter says the real site aloud.
+    """
+
+    action = body.action.strip().lower()
+    if action == "start":
+        if _visit["status"] == "running":
+            return JSONResponse({"error": "a visit is already running"}, status_code=409)
+        _cancel_replay()
+        _visit.update(
+            {
+                "status": "running",
+                "url": "",
+                "host": "",
+                "t0": time.time() - 0.3,
+                "t1": None,
+                "error": "",
+                "origin": "external",
+            }
+        )
+        return JSONResponse({"status": "running", "origin": "external"})
+    if action == "stop":
+        if _visit["status"] != "running" or _visit["origin"] != "external":
+            return JSONResponse({"error": "no external visit is running"}, status_code=409)
+        _visit["t1"] = time.time() + 0.2
+        _visit["status"] = "done"
+        return JSONResponse({"status": "done", "origin": "external"})
+    return JSONResponse({"error": "action must be start or stop"}, status_code=400)
 
 
 @app.post("/api/replay")
@@ -210,7 +256,7 @@ def _arm_replay(rows: list[tuple[float, int, int]], source: str) -> int:
     _replay["rows"] = rows
     _replay["shown"] = 0
     _replay["source"] = source
-    _visit.update({"status": "idle", "url": "", "host": "", "t0": None, "t1": None, "error": ""})
+    _visit.update({"status": "idle", "url": "", "host": "", "t0": None, "t1": None, "error": "", "origin": ""})
     return token
 
 
@@ -316,16 +362,69 @@ async def snapshot() -> dict[str, object]:
         "prediction": prediction,
         "message": message,
         "score_note": _score_note(mode_num, results),
+        "truth": _truth(prediction, replaying, locked),
         "visit": {
             "status": _visit["status"],
             "url": _visit["url"],
             "host": _visit["host"],
+            "origin": _visit["origin"],
             "packets": len(window),
             "error": _visit["error"],
         },
         "capture": str(PACKETS),
         "results": results,
     }
+
+
+def _truth(prediction: dict[str, object] | None, replaying: bool, locked: bool) -> dict[str, object]:
+    """Correctness mark, only when the dashboard itself knows the real site.
+
+    The dashboard knows the site only for a visit it launched (``POST
+    /api/visit``). A replay carries no label, and an external visit is driven
+    by another device, so both get ``mark: None`` and a note saying so.
+    A mark is shown only once the trace is locked.
+    """
+
+    unknown = {
+        "known": False,
+        "actual": None,
+        "mark": None,
+    }
+    if replaying:
+        return {**unknown, "note": "Replay: the saved trace carries no site label, so there is no correct/wrong mark."}
+    origin = _visit["origin"]
+    if origin == "external":
+        return {
+            **unknown,
+            "note": "External visit: the dashboard does not know which site was opened, so there is no correct/wrong mark. Say the real site aloud.",
+        }
+    if origin != "dashboard" or _visit["status"] == "idle":
+        return {**unknown, "note": ""}
+    host = str(_visit["host"] or "")
+    known = {**unknown, "known": True, "actual": host}
+    if not locked or _visit["status"] != "done":
+        return {**known, "note": f"Dashboard visit to {host}. The correct/wrong mark appears when the trace locks."}
+    labels = _model_labels()
+    if labels is not None and host not in labels:
+        return {**known, "note": f"Dashboard visit to {host}, which is not one of the trained sites, so there is no correct/wrong mark."}
+    top = prediction.get("top") if isinstance(prediction, dict) else None
+    if not isinstance(top, list) or not top:
+        return {**known, "note": f"Dashboard visit to {host}. No guess to check."}
+    guess = str(top[0].get("label", ""))
+    if guess == host:
+        return {**known, "mark": "correct", "note": f"\u2713 Correct: the guess matches {host}, the site this dashboard loaded."}
+    return {**known, "mark": "wrong", "note": f"\u2717 Wrong: the guess was {guess}; this dashboard loaded {host}."}
+
+
+def _model_labels() -> set[str] | None:
+    bundle = _cached_model()
+    if bundle is None:
+        return None
+    model = bundle.get("model")
+    classes = getattr(model, "classes_", None)
+    if classes is None:
+        return None
+    return {str(label) for label in classes}
 
 
 def _score_note(mode_num: object, results: dict) -> str:
@@ -347,6 +446,12 @@ def _score_note(mode_num: object, results: dict) -> str:
 
 def _status_message(window: list[dict[str, float | int]]) -> str:
     status = str(_visit["status"])
+    if _visit["origin"] == "external":
+        if status == "running":
+            return f"External visit in progress. {len(window)} packets so far. Press Stop when the page has loaded."
+        if len(window) < MIN_PACKETS:
+            return f"External visit captured {len(window)} packets. Too few to score."
+        return f"External visit. {len(window)} packets."
     host = str(_visit["host"] or _visit["url"] or "the site")
     if status == "idle":
         if not PACKETS.exists():

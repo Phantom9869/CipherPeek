@@ -1,0 +1,32 @@
+# CipherPeek container: dashboard + replay demo + tunnel proxy.
+#
+#   docker compose build
+#   docker compose up
+#   open http://127.0.0.1:8080
+#
+# Published ports are bound to 127.0.0.1 on the host by default, so nothing on
+# the network can reach them. For the two-laptop demo, opt in to exposing ONLY
+# the browser proxy (9050):
+#
+#   CIPHERPEEK_PROXY_PUBLISH=0.0.0.0 docker compose up
+#
+# That makes 9050 an open proxy for anyone who can reach this machine. Use a
+# phone hotspot or a direct cable with only the two laptops, never venue Wi-Fi.
+# See docs/TWO_LAPTOP_DEMO.md.
+#
+# Live tshark capture is not part of this service. See docs/DOCKER.md.
+
+name: cipherpeek
+
+services:
+  cipherpeek:
+    build: .
+    image: cipherpeek:local
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "${CIPHERPEEK_PROXY_PUBLISH:-127.0.0.1}:9050:9050"
+    environment:
+      # Listen on all interfaces INSIDE the container; the host-side publish
+      # address above is what limits who can connect.
+      CIPHERPEEK_CONTAINER_BIND: "0.0.0.0"
+    restart: "no"
