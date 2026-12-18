@@ -130,10 +130,6 @@ docker compose build
 docker compose up        # then open http://127.0.0.1:8080
 ```
 
-## Two-laptop demo
-
-To let a second laptop browse through this machine's proxy, see [docs/TWO_LAPTOP_DEMO.md](docs/TWO_LAPTOP_DEMO.md). In short: expose only port 9050, and only on purpose (`CIPHERPEEK_PROXY_BIND=0.0.0.0`, default stays `127.0.0.1`); use the controlled browser launcher (`scripts/controlled_browser.sh`, `.ps1`, or `.bat`); use a phone hotspot or a direct cable with only the two laptops, never venue Wi-Fi; and for a visit driven from the other laptop, use **Start scoring** on the dashboard, which shows the guess with no ✓/✗ because the dashboard does not know the site.
-
 ## Quickstart
 
 ### Install (WSL2 Ubuntu, or any Linux)
