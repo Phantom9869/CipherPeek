@@ -36,7 +36,7 @@ Even when web traffic is encrypted with HTTPS/TLS or carried inside a VPN-style 
 
 **Closed world:** the model only recognizes the **15 sites it was trained on**. It always answers with one of those 15 labels. It cannot name an arbitrary or unseen site, and it has no "none of these" option.
 
-The 15 sites: `en.wikipedia.org`, `github.com`, `stackoverflow.com`, `news.ycombinator.com`, `www.bbc.com`, `www.nytimes.com`, `www.theguardian.com`, `www.reddit.com`, `www.amazon.com`, `www.cloudflare.com`, `www.mozilla.org`, `www.apple.com`, `www.microsoft.com`, `www.imdb.com`, `archive.org`.
+The 15 sites: `en.wikipedia.org`, `github.com`, `stackoverflow.com`, `news.ycombinator.com`, `www.bbc.com`, `www.nytimes.com`, `www.theguardian.com`, `www.reddit.com`, `www.amazon.com`, `www.cloudflare.com`, `www.mozilla.org`, `www.apple.com`, `www.microsoft.com`, `www.imdb.com`, `archive.org`, `youtube.com`.
 
 ## How it works
 
