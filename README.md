@@ -18,7 +18,6 @@ Even when web traffic is encrypted with HTTPS/TLS or carried inside a VPN-style 
 - [Architecture and ports](#architecture-and-ports)
 - [Install & run on your OS](#install--run-on-your-os)
 - [Docker](#docker)
-- [Two-laptop demo](#two-laptop-demo)
 - [Quickstart](#quickstart)
 - [Results](#results)
 - [Latency](#latency)
