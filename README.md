@@ -299,7 +299,6 @@ CSV header: `ts,direction,length`.
 - [docs/TWO_LAPTOP_DEMO.md](docs/TWO_LAPTOP_DEMO.md): second-laptop demo runbook (opt-in proxy exposure, controlled browser, network, ground truth).
 - [docs/VETH_EVAL.md](docs/VETH_EVAL.md): veth capture and round hold-out.
 
-The game-plan PDF is the original brief. Its accuracy and overhead percentages are hypotheses; nothing in this repo measured them.
 
 ## Credits
 
